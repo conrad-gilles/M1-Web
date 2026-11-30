@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Media } from '../models/media.model';
 import { SyncService } from '../services/sync.service';
-import { FileChannel, FileClient, P2pError, serveChannel } from './p2p-transfer';
+import { FileChannel, FileClient, P2pError, STALL_MS, serveChannel } from './p2p-transfer';
 
 /** Serveur STUN public et gratuit : il aide deux navigateurs à se trouver. Pas de TURN (payant). */
 const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
@@ -10,6 +10,17 @@ const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 const CONNECT_TIMEOUT_MS = 15_000;
 /** Adresse que le lecteur charge ; le service worker la sert depuis le pair. */
 const STREAM_PREFIX = '/p2p-stream/';
+/** Le service worker doit contrôler la page avant ce délai (sinon : échec explicite). */
+const WORKER_TIMEOUT_MS = 10_000;
+
+/** Messages de la page vers le service worker, pour une requête Range du lecteur. */
+export type WorkerReply =
+  | { skip: true }
+  | { accept: true }
+  | { begin: { start: number; end: number; total: number; mime: string } }
+  | { chunk: ArrayBuffer }
+  | { end: true }
+  | { error: string };
 
 interface Peer {
   connection: RTCPeerConnection;
@@ -49,6 +60,8 @@ export class P2pService {
       void this.onSignal(from, data as Signal).catch((error) => console.error('[P2P] Signal ignoré', error));
     });
     navigator.serviceWorker?.addEventListener('message', (event) => this.onWorkerRequest(event));
+    // Les messages du service worker sont distribués tout de suite, même avant la fin du chargement.
+    navigator.serviceWorker?.startMessages?.();
   }
 
   // --- Celui qui partage ---------------------------------------------------------------
@@ -101,7 +114,11 @@ export class P2pService {
       channel.addEventListener('open', () => {
         clearTimeout(timer);
         console.debug('[P2P] Canal ouvert avec', ownerId);
-        resolve(new FileClient(channel as unknown as FileChannel));
+        // Canal fermé ou muet : on oublie cette connexion, la suivante en ouvre une neuve.
+        const onDead = () => {
+          if (this.peers.get(ownerId) === peer) this.forget(ownerId);
+        };
+        resolve(new FileClient(channel as unknown as FileChannel, STALL_MS, onDead));
       });
     });
     peer.client.catch(() => undefined); // l'erreur est remontée par prepare()
@@ -168,12 +185,21 @@ export class P2pService {
     this.worker ??= (async () => {
       if (!('serviceWorker' in navigator)) throw new P2pError('failed');
       await navigator.serviceWorker.register('/p2p-sw.js');
-      await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller) {
-        await new Promise<void>((resolve) =>
-          navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true }),
+      const registration = await navigator.serviceWorker.ready;
+      if (navigator.serviceWorker.controller) return;
+      // Page chargée sans lui (première visite, rechargement forcé) : il en prend le contrôle.
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new P2pError('failed')), WORKER_TIMEOUT_MS);
+        navigator.serviceWorker.addEventListener(
+          'controllerchange',
+          () => {
+            clearTimeout(timer);
+            resolve();
+          },
+          { once: true },
         );
-      }
+        registration.active?.postMessage({ type: 'p2p-claim' });
+      });
     })().catch((error) => {
       this.worker = undefined;
       throw error;
@@ -183,26 +209,47 @@ export class P2pService {
 
   /**
    * Le service worker transmet une requête Range du lecteur : on demande ces
-   * octets au pair et on répond par le port fourni.
+   * octets au pair et on les lui passe au fil de l'eau, par le port fourni.
+   * Il répond `cancel` si le lecteur abandonne la requête.
    */
   private onWorkerRequest(event: MessageEvent): void {
     const message = event.data as { type?: string; page?: string; mediaId?: string; start?: number; end?: number | null };
     const port = event.ports[0];
     if (message?.type !== 'p2p-range' || !port) return;
-    if (message.page !== this.pageId) return port.postMessage({ skip: true });
+    const post = (reply: WorkerReply, transfer: Transferable[] = []) => port.postMessage(reply, transfer);
+    if (message.page !== this.pageId) return post({ skip: true });
+    post({ accept: true });
 
     const stream = this.streams.get(message.mediaId ?? '');
-    if (!stream) return port.postMessage({ error: 'unknown' });
-    void this.clientFor(stream.ownerId)
-      .then((client) => client.range(message.mediaId!, message.start ?? 0, message.end ?? null))
-      .then((answer) =>
-        port.postMessage({ start: answer.start, end: answer.end, total: answer.total, mime: stream.mime, body: answer.bytes.buffer }, [
-          answer.bytes.buffer,
-        ]),
-      )
-      .catch((error: unknown) => {
-        console.warn('[P2P] Octets indisponibles', error);
-        port.postMessage({ error: error instanceof P2pError ? error.code : 'failed' });
-      });
+    if (!stream) return post({ error: 'unknown' });
+    let cancelled = false;
+    let handle: { cancel(): void } | null = null;
+    port.onmessage = (reply: MessageEvent) => {
+      if ((reply.data as { cancel?: boolean })?.cancel) {
+        cancelled = true;
+        handle?.cancel();
+        port.close();
+      }
+    };
+    const fail = (error: unknown) => {
+      if (cancelled) return;
+      console.warn('[P2P] Octets indisponibles', error);
+      post({ error: error instanceof P2pError ? error.code : 'failed' });
+      port.close();
+    };
+    this.clientFor(stream.ownerId)
+      .then((client) => {
+        if (cancelled) return;
+        handle = client.stream(message.mediaId!, message.start ?? 0, message.end ?? null, {
+          begin: (info) => post({ begin: { ...info, mime: stream.mime } }),
+          chunk: (bytes) => post({ chunk: bytes }, [bytes]),
+          end: () => {
+            post({ end: true });
+            port.close();
+          },
+          error: fail,
+        });
+      })
+      .catch(fail);
   }
 }

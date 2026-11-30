@@ -152,11 +152,20 @@ et candidats ICE relayés par `p2p:signal` ; serveur STUN public de Google ;
 pas de TURN), puis un canal de données fiable et ordonné. Son lecteur charge
 `/p2p-stream/<média>?page=<page>` : le service worker `p2p-sw.js` transforme
 chaque requête Range en demande d'octets sur le canal (`info`, puis `range`
-de 4 Mo au plus, envoyée en morceaux de 64 Ko avec contre-pression) et répond
-`206 Partial Content`. La lecture, la mise en mémoire tampon, les sauts et
-la synchronisation sont ensuite ceux d'un fichier en ligne, en qualité
-d'origine. Sans connexion directe possible (réseau trop strict), après 15 s,
-le lecteur l'explique et propose de réessayer.
+de 4 Mo au plus) et répond `206 Partial Content` dès le début de la plage ;
+les octets suivent au fil de l'eau, la vidéo démarre donc vite même sur une
+connexion lente. La lecture, la mise en mémoire tampon, les sauts et la
+synchronisation sont ensuite ceux d'un fichier en ligne, en qualité d'origine.
+
+Sur le canal, celui qui partage répond `begin`, envoie des morceaux binaires
+de 64 Ko précédés du numéro de la demande (4 octets), puis `end`. Plusieurs
+plages peuvent être en cours : la plus récente est servie d'abord (un saut
+n'attend pas la fin de la plage précédente), une plage abandonnée par le
+lecteur est annulée (`cancel`), et 256 Ko au plus attendent dans le canal
+(contre-pression). Le spectateur ne juge la connexion coupée que si plus aucun
+octet n'arrive pendant 30 s : il l'explique et propose de réessayer. Sans
+connexion directe possible (réseau trop strict), après 15 s, le lecteur
+l'explique aussi. Le fichier ne passe jamais par le serveur ni par le stockage.
 
 ## Limites connues
 

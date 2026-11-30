@@ -77,6 +77,16 @@ fenêtre de navigation privée ou un autre navigateur.
 Les fichiers de `frontend/fichiers-audio-de-test/` servent pour les essais, et
 les courtes vidéos de `e2e/fixtures/` (MP4, MKV, AVI, son silencieux) pour la vidéo.
 
+### Disposition
+
+Sur ordinateur, tout le salon tient sur un seul écran, sans faire défiler la
+page : la barre du salon (code, actions, participants) en haut, le lecteur et
+la discussion côte à côte, puis l'ajout d'un média et la liste des médias.
+Les trois façons d'ajouter un média sont des onglets : **Envoyer** (upload),
+**Fichier local** et **En direct (P2P)**. Chaque zone défile seule si son
+contenu est long. Sur téléphone et tablette, les zones s'empilent et la page
+défile normalement.
+
 ### Lecteur
 
 Le lecteur du salon affiche les contrôles habituels du navigateur, y compris
@@ -114,7 +124,7 @@ l'affichage. Tous les textes sont dans
 
 ### Synchroniser des fichiers locaux (sans les envoyer)
 
-À côté de l'upload, la carte **« Synchroniser un fichier local »** ajoute au
+À côté de l'upload, l'onglet **« Fichier local »** ajoute au
 salon un média dont le fichier n'est jamais envoyé : seuls son titre, sa durée
 et son type partent au serveur. Quand il est lu, le lecteur du salon demande à
 chaque participant de choisir **sa propre copie** ; elle est acceptée si sa
@@ -128,7 +138,7 @@ locaux).
 
 ### Partager en direct (P2P)
 
-La carte **« Partager en direct (P2P) »** diffuse un fichier de votre appareil
+L'onglet **« En direct (P2P) »** diffuse un fichier de votre appareil
 directement vers les navigateurs des autres participants (WebRTC), sans
 l'envoyer au serveur ni au stockage : qualité d'origine, mise en mémoire
 tampon et déplacement comme pour un fichier en ligne, même lecteur et même
@@ -137,20 +147,24 @@ STUN public aide les navigateurs à se trouver. Limites : celui qui partage
 garde la page ouverte et envoie le fichier à chaque spectateur (son débit
 montant compte) ; sur les réseaux très stricts (entreprise, université,
 certains mobiles), la connexion directe échoue et le lecteur l'explique ;
-après un rechargement, il doit rechoisir son fichier. Vérifié entre deux
-Chromium, et de Firefox vers Chromium (vidéo 1080p de 48 Mo, saut lointain
-en 0,6 s).
+après un rechargement, il doit rechoisir son fichier. Les octets arrivent au
+fil de l'eau : la vidéo démarre dès les premiers, même sur une connexion
+lente, et ne s'arrête en erreur que si plus rien n'arrive pendant 30 s. Si le
+débit montant de celui qui partage est plus faible que le débit de la vidéo,
+elle se met en pause pour charger (environ 2 à 3 Mbit/s pour un film 1080p
+courant). Vérifié entre deux Chromium, de Firefox vers Chromium et entre deux
+Firefox (vidéo 1080p de 50 Mo, envoi limité à 60 Ko/s puis à 1,5 Mo/s).
 
 ### Dossiers et téléchargement
 
-- **Synchroniser un dossier local** (sans rien envoyer) : dans la carte
-  « Synchroniser un fichier local », chaque participant choisit un dossier
+- **Synchroniser un dossier local** (sans rien envoyer) : dans l'onglet
+  « Fichier local », chaque participant choisit un dossier
   **de même nom**. Les fichiers de **même nom** (même chemin dans le dossier)
   et de **même durée** (1 s près) deviennent lisibles pour tout le monde ; les
   fichiers que le salon n'a pas encore y sont ajoutés, ceux dont la durée
   diffère sont signalés. Dans le lecteur, un fichier d'un dossier demande le
   dossier de même nom, pas un fichier seul.
-- **Envoyer un dossier entier** : carte « Ajouter un média ». Les fichiers sont
+- **Envoyer un dossier entier** : onglet « Envoyer ». Les fichiers sont
   envoyés un par un (conversion MOV/AVI/MKV comprise) et gardent le nom de
   leur dossier. Un avertissement rappelle que tout part dans le stockage
   gratuit partagé ; s'il est plein, l'envoi s'arrête avec un message.
@@ -192,7 +206,7 @@ base MongoDB locale éphémère, build Angular) et la pilotent avec Chromium :
 création et entrée dans un salon, lecture synchronisée entre deux personnes
 (écart inférieur à 0,5 s), rattrapage d'un retard ou d'une avance, arrivant
 tardif, onglets d'un même navigateur, actions de l'hôte, affichage sur
-téléphone, vidéo (lecteur `<video>` synchronisé, conversion des MKV et AVI dans
+téléphone, salon sur un seul écran d'ordinateur, vidéo (lecteur `<video>` synchronisé, conversion des MKV et AVI dans
 le navigateur), fichiers locaux synchronisés (chacun sa copie, refus d'une
 durée différente). Le son des navigateurs de test est coupé.
 

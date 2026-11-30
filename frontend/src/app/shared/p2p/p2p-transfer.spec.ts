@@ -1,4 +1,14 @@
-import { CHUNK_BYTES, FileChannel, FileClient, MAX_RANGE_BYTES, P2pError, clampRange, serveChannel } from './p2p-transfer';
+import {
+  CHUNK_BYTES,
+  FileChannel,
+  FileClient,
+  HIGH_WATER_BYTES,
+  MAX_RANGE_BYTES,
+  P2pError,
+  RangeSink,
+  clampRange,
+  serveChannel,
+} from './p2p-transfer';
 
 /**
  * Deux faux canaux reliés, comme les deux bouts d'un RTCDataChannel : fiable,
@@ -59,7 +69,7 @@ describe('p2p-transfer', () => {
     expect(await client.info('m1')).toEqual({ size: 1000, mime: 'video/mp4' });
   });
 
-  it('envoie exactement les octets demandés, en morceaux de 64 Ko', async () => {
+  it('envoie exactement les octets demandés, en morceaux de 64 Ko (plus 4 octets : le numéro de la demande)', async () => {
     const { sharer, viewer } = linkedChannels();
     const file = patternFile(3 * CHUNK_BYTES + 123);
     serveChannel(sharer as unknown as FileChannel, () => file);
@@ -76,7 +86,7 @@ describe('p2p-transfer', () => {
     expect(Array.from(answer.bytes.slice(0, 3))).toEqual([1000 % 251, 1001 % 251, 1002 % 251]);
     expect(answer.bytes[answer.bytes.length - 1]).toBe((2 * CHUNK_BYTES + 50) % 251);
     const binary = sharer.sent.filter((data) => typeof data !== 'string') as ArrayBuffer[];
-    expect(binary.every((part) => part.byteLength <= CHUNK_BYTES)).toBe(true);
+    expect(binary.every((part) => part.byteLength <= CHUNK_BYTES + 4)).toBe(true);
   });
 
   it('plage ouverte (« bytes=1000- ») : au plus 4 Mo, le lecteur redemande la suite', async () => {
@@ -114,7 +124,7 @@ describe('p2p-transfer', () => {
     const { sharer, viewer } = linkedChannels();
     serveChannel(sharer as unknown as FileChannel, () => patternFile(4 * CHUNK_BYTES));
     const client = new FileClient(viewer as unknown as FileChannel);
-    sharer.bufferedAmount = 64 * 1024 * 1024; // canal plein
+    sharer.bufferedAmount = HIGH_WATER_BYTES + 1; // canal plein
 
     let done = false;
     const answer = client.range('m1', 0, null).then((value) => ((done = true), value));
@@ -129,6 +139,124 @@ describe('p2p-transfer', () => {
       await new Promise((resolve) => setTimeout(resolve, 1));
     }
     expect((await answer).bytes.length).toBe(4 * CHUNK_BYTES);
+  });
+
+  it('livre les octets au fil de l’eau, avant la fin de la plage', async () => {
+    const { sharer, viewer } = linkedChannels();
+    serveChannel(sharer as unknown as FileChannel, () => patternFile(4 * CHUNK_BYTES));
+    const client = new FileClient(viewer as unknown as FileChannel);
+    sharer.bufferedAmount = HIGH_WATER_BYTES + 1; // l'envoi s'arrête après le premier morceau
+
+    const events: string[] = [];
+    const sink: RangeSink = {
+      begin: (info) => events.push(`begin ${info.start}-${info.end}/${info.total}`),
+      chunk: (bytes) => events.push(`chunk ${bytes.byteLength} ${new Uint8Array(bytes)[0]}`),
+      end: () => events.push('end'),
+      error: (error) => events.push(`error ${error.code}`),
+    };
+    client.stream('m1', 0, null, sink);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // Le lecteur a déjà le début, sans attendre le reste.
+    expect(events).toEqual([`begin 0-${4 * CHUNK_BYTES - 1}/${4 * CHUNK_BYTES}`, `chunk ${CHUNK_BYTES} 0`]);
+
+    sharer.bufferedAmount = 0;
+    sharer.emit('bufferedamountlow');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(events.filter((event) => event.startsWith('chunk'))).toHaveLength(4);
+    expect(events.at(-1)).toBe('end');
+  });
+
+  it('sert d’abord la demande la plus récente (un déplacement passe avant la fin de la plage en cours)', async () => {
+    const { sharer, viewer } = linkedChannels();
+    serveChannel(sharer as unknown as FileChannel, () => patternFile(MAX_RANGE_BYTES * 2));
+    const client = new FileClient(viewer as unknown as FileChannel);
+    sharer.bufferedAmount = HIGH_WATER_BYTES + 1;
+
+    const order: string[] = [];
+    const first = client.range('m1', 0, null).then(() => order.push('début'));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = client.range('m1', MAX_RANGE_BYTES, MAX_RANGE_BYTES + 10).then((answer) => {
+      order.push('déplacement');
+      return answer;
+    });
+    sharer.bufferedAmount = 0;
+    while (order.length < 2) {
+      sharer.emit('bufferedamountlow');
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+
+    expect(order).toEqual(['déplacement', 'début']);
+    expect((await second).bytes[0]).toBe(MAX_RANGE_BYTES % 251);
+    await first;
+  });
+
+  it('une plage annulée par le lecteur n’est plus envoyée', async () => {
+    const { sharer, viewer } = linkedChannels();
+    serveChannel(sharer as unknown as FileChannel, () => patternFile(MAX_RANGE_BYTES));
+    const client = new FileClient(viewer as unknown as FileChannel);
+    sharer.bufferedAmount = HIGH_WATER_BYTES + 1;
+
+    const chunk = vi.fn();
+    const end = vi.fn();
+    const handle = client.stream('m1', 0, null, { begin: vi.fn(), chunk, end, error: vi.fn() });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    handle.cancel();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    sharer.bufferedAmount = 0;
+    sharer.emit('bufferedamountlow');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const binary = sharer.sent.filter((data) => typeof data !== 'string');
+    expect(binary.length).toBeLessThanOrEqual(2); // au plus le morceau déjà en route
+    expect(sharer.sent).toContain(JSON.stringify({ t: 'end', req: 1 }));
+    expect(end).not.toHaveBeenCalled(); // la requête est abandonnée, pas terminée
+    expect(chunk.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  it('plus aucun octet pendant 30 s : demandes en échec et connexion signalée morte', async () => {
+    vi.useFakeTimers();
+    try {
+      const { viewer } = linkedChannels(); // personne ne répond
+      const onDead = vi.fn();
+      const client = new FileClient(viewer as unknown as FileChannel, 30_000, onDead);
+
+      const error = vi.fn();
+      client.stream('m1', 0, null, { begin: vi.fn(), chunk: vi.fn(), end: vi.fn(), error });
+      vi.advanceTimersByTime(29_000);
+      expect(error).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2_000);
+
+      expect(error).toHaveBeenCalledWith(new P2pError('closed'));
+      expect(onDead).toHaveBeenCalledTimes(1);
+      // Le client est mort : une nouvelle demande échoue aussitôt.
+      await expect(client.info('m1')).rejects.toEqual(new P2pError('closed'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('connexion lente mais vivante : pas d’échec tant que des octets arrivent', async () => {
+    vi.useFakeTimers();
+    try {
+      const { sharer, viewer } = linkedChannels();
+      const onDead = vi.fn();
+      const client = new FileClient(viewer as unknown as FileChannel, 30_000, onDead);
+      const error = vi.fn();
+      client.stream('m1', 0, null, { begin: vi.fn(), chunk: vi.fn(), end: vi.fn(), error });
+
+      for (let second = 0; second < 120; second += 10) {
+        vi.advanceTimersByTime(10_000);
+        const header = new Uint8Array(4 + 10);
+        new DataView(header.buffer).setUint32(0, 1);
+        viewer.emit('message', header.buffer); // un morceau toutes les 10 s
+      }
+      expect(error).not.toHaveBeenCalled();
+      expect(onDead).not.toHaveBeenCalled();
+      void sharer;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('canal fermé : les demandes en cours échouent', async () => {
