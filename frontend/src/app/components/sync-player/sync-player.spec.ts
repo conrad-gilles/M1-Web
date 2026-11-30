@@ -668,6 +668,184 @@ describe('SyncPlayerComponent', () => {
       expect(host().querySelector('[role="alert"]')?.textContent).toContain('Le transfert depuis Alex s’est interrompu');
       expect(p2p.forget).toHaveBeenCalledWith('alex');
     });
+
+    describe('qualité adaptée (diffusion de ce que joue le lecteur de celui qui partage)', () => {
+      const stream = { id: 'flux' } as unknown as MediaStream;
+      let watchLive: ReturnType<typeof vi.spyOn>;
+      let onLost: () => void;
+      const qualityButton = (label: string) =>
+        Array.from(host().querySelectorAll<HTMLButtonElement>('.quality button')).find(
+          (button) => button.textContent?.trim() === label,
+        )!;
+
+      beforeEach(() => {
+        localStorage.removeItem('sharing_platform_p2p_quality');
+        watchLive = vi.spyOn(p2p, 'watchLive').mockImplementation((_media, lost) => {
+          onLost = lost;
+          return Promise.resolve(stream);
+        });
+        vi.spyOn(p2p, 'stopLive');
+      });
+      afterEach(() => localStorage.removeItem('sharing_platform_p2p_quality'));
+
+      /** Passe en qualité adaptée et simule le chargement de la diffusion. */
+      const goLive = async () => {
+        prepare.mockResolvedValue('/p2p-stream/p1?page=abc');
+        await loadP2p();
+        qualityButton('Adaptée').click();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        stubElement({ duration: Infinity, currentTime: 3 });
+        element.dispatchEvent(new Event('loadedmetadata'));
+        fixture.detectChanges();
+      };
+
+      it('le choix Originale / Adaptée est proposé au spectateur, pas à celui qui partage', async () => {
+        prepare.mockResolvedValue('/p2p-stream/p1?page=abc');
+        await loadP2p();
+        expect(qualityButton('Originale').getAttribute('aria-pressed')).toBe('true');
+        expect(qualityButton('Adaptée').getAttribute('aria-pressed')).toBe('false');
+
+        receive(playback({ mediaId: 'm2' }));
+        http.expectOne('/api/media/m2/url').flush({ url: null, expiresAt: null, media: { ...p2pMedia('sam'), id: 'm2' } });
+        fixture.detectChanges();
+        expect(host().querySelector('.quality')).toBeNull();
+      });
+
+      it('passer en adaptée : la diffusion remplace le fichier, sans URL, et le choix est retenu', async () => {
+        await goLive();
+
+        expect(watchLive).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1' }), expect.any(Function));
+        expect(component.liveStream()).toBe(stream);
+        expect((element as HTMLMediaElement & { srcObject: unknown }).srcObject).toBe(stream);
+        expect(element.hasAttribute('src')).toBe(false);
+        expect(localStorage.getItem('sharing_platform_p2p_quality')).toBe('adaptive');
+        // La durée reste celle du média (une diffusion n'en a pas).
+        expect(component.duration()).toBe(8);
+      });
+
+      it('suit le salon par lecture et pause seulement, sans jamais déplacer la diffusion', async () => {
+        await goLive();
+
+        receive(playback({ mediaId: 'p1', paused: false, position: 5, updatedAt: Date.now() }));
+        expect(play).toHaveBeenCalled();
+        advance(2000);
+        expect(fake.currentTime).toBe(3); // aucun saut ni changement de vitesse
+        expect(fake.playbackRate).toBe(1);
+        expect(component.position()).toBeCloseTo(7, 0); // position affichée : celle du salon
+
+        receive(playback({ mediaId: 'p1', paused: true, position: 6 }));
+        expect(pause).toHaveBeenCalled();
+        expect(fake.currentTime).toBe(3);
+        expect(component.position()).toBe(6);
+      });
+
+      it('pause depuis les contrôles natifs : commande pour tout le salon ; un « saut » natif est ignoré', async () => {
+        await goLive();
+        receive(playback({ mediaId: 'p1', paused: false, position: 5, updatedAt: Date.now() }));
+        advance(1000);
+
+        fake.paused = true;
+        element.dispatchEvent(new Event('pause'));
+        element.dispatchEvent(new Event('seeked'));
+        advance(1000);
+
+        expect(commands().map((command) => (command as { type: string }).type)).toEqual(['pause']);
+      });
+
+      it('lancement automatique : la diffusion reçue, le spectateur se dit prêt (même sans image encore)', async () => {
+        prepare.mockResolvedValue('/p2p-stream/p1?page=abc');
+        await loadP2p();
+        qualityButton('Adaptée').click();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        // La source est en pause pendant l'attente : pas encore d'image ni de métadonnées.
+        stubElement({ readyState: 0, duration: NaN });
+
+        receive(playback({ mediaId: 'p1', paused: true, position: 0 }), [{ id: 'sam', name: 'Sam' }]);
+        advance(500);
+
+        expect(bufferEvents()).toEqual(['buffer:end']);
+      });
+
+      it('connexion perdue pendant la lecture : explication et « Réessayer »', async () => {
+        await goLive();
+
+        onLost();
+        fixture.detectChanges();
+
+        expect(component.liveStream()).toBeNull();
+        expect(host().querySelector('[role="alert"]')?.textContent).toContain('Le transfert depuis Alex s’est interrompu');
+      });
+
+      it('passer en adaptée pendant que le fichier se prépare : la réponse tardive est ignorée', async () => {
+        let resolvePrepare!: (url: string) => void;
+        prepare.mockReturnValue(new Promise((resolve) => (resolvePrepare = resolve)));
+        await loadP2p();
+
+        qualityButton('Adaptée').click();
+        await vi.advanceTimersByTimeAsync(0);
+        resolvePrepare('/p2p-stream/p1?page=abc'); // la préparation du fichier finit après coup
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+
+        expect(component.liveStream()).toBe(stream);
+        expect(host().querySelector('video')?.hasAttribute('src')).toBe(false);
+      });
+
+      it('diffusion impossible : même explication qu’en qualité originale', async () => {
+        watchLive.mockRejectedValue(new P2pError('failed'));
+        prepare.mockResolvedValue('/p2p-stream/p1?page=abc');
+        await loadP2p();
+        qualityButton('Adaptée').click();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+
+        expect(host().querySelector('[role="alert"]')?.textContent).toContain('Connexion directe impossible');
+      });
+
+      it('revenir en originale : la diffusion est fermée, le fichier repris, sans pause envoyée au salon', async () => {
+        await goLive();
+        receive(playback({ mediaId: 'p1', paused: false, position: 5, updatedAt: Date.now() }));
+        advance(1000);
+        prepare.mockClear();
+
+        qualityButton('Originale').click();
+        element.dispatchEvent(new Event('pause')); // l'ancien élément, retiré, se met en pause
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        advance(1000);
+
+        expect(p2p.stopLive).toHaveBeenCalled();
+        expect(prepare).toHaveBeenCalledTimes(1);
+        expect(component.liveStream()).toBeNull();
+        expect(host().querySelector('video')?.getAttribute('src')).toBe('/p2p-stream/p1?page=abc');
+        expect(commands()).toEqual([]);
+      });
+
+      it('qualité adaptée retenue : la prochaine fois, la diffusion s’ouvre directement', async () => {
+        localStorage.setItem('sharing_platform_p2p_quality', 'adaptive');
+        fixture.destroy();
+        fixture = TestBed.createComponent(SyncPlayerComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+        await loadP2p();
+
+        expect(watchLive).toHaveBeenCalled();
+        expect(prepare).not.toHaveBeenCalled();
+      });
+
+      it('celui qui partage : son lecteur devient la source de la diffusion', async () => {
+        const setLiveSource = vi.spyOn(p2p, 'setLiveSource');
+        const file = new File(['x'], 'film.mp4');
+        p2p.share('p1', file);
+        await loadP2p(p2pMedia('sam'));
+
+        expect(setLiveSource).toHaveBeenCalledWith('p1', expect.any(Function));
+        const element = (setLiveSource.mock.calls.at(-1)![1] as () => HTMLMediaElement | null)();
+        expect(element).toBe(host().querySelector('video'));
+      });
+    });
   });
 
   describe('média local : chacun lit sa propre copie, reconnue à sa durée', () => {

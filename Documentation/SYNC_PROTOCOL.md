@@ -175,6 +175,19 @@ octet n'arrive pendant 30 s : il l'explique et propose de réessayer. Sans
 connexion directe possible (réseau trop strict), après 15 s, le lecteur
 l'explique aussi. Le fichier ne passe jamais par le serveur ni par le stockage.
 
+**Qualité adaptée (diffusion).** Au choix de chaque spectateur, au lieu du
+fichier : le navigateur de celui qui partage capture ce que joue son propre
+lecteur (`captureStream`, `mozCaptureStream` dans Firefox) et l'envoie par une
+connexion WebRTC audio/vidéo ; la résolution suit le débit. Signalisation :
+mêmes messages `p2p:signal`, dont `data` porte en plus
+`live: { mediaId, by: "viewer" | "sharer" }` à côté de `sdp`, `candidate` ou
+`error: "not-shared"`. Le spectateur envoie l'offre (réception seule). Le
+lecteur de celui qui partage suit l'état du salon comme d'habitude ; chez le
+spectateur, le lecteur ne fait que lire ou mettre en pause (pas de saut ni de
+correction de dérive : l'image est déjà synchronisée), affiche la position du
+salon, et se dit prêt pour le lancement automatique dès la connexion établie.
+Les commandes de tous restent celles du salon (`playback:command`).
+
 ## Limites connues
 
 - L'état des salons est **en mémoire** : il convient à une seule instance de

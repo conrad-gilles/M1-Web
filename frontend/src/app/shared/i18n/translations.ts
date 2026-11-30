@@ -73,6 +73,14 @@ export const FR = {
   'player.reconnecting': 'Reconnexion au salon…',
   'player.waitingClick': 'En attente de votre clic',
   'player.buffering': 'Mise en mémoire tampon…',
+  'player.quality': 'Qualité',
+  'player.qualityOriginal': 'Originale',
+  'player.qualityAdaptive': 'Adaptée',
+  'player.qualityOriginalHint':
+    'Le fichier d’origine, mis en mémoire tampon : la meilleure image, si le débit montant de {name} suit.',
+  'player.qualityAdaptiveHint':
+    'Diffusé comme un appel vidéo : la résolution s’adapte à la connexion, la lecture ne s’arrête pas pour charger.',
+  'player.switchAdaptive': 'Passer en qualité adaptée',
   'player.p2pSpeed':
     'Reçu depuis {name} : {received} Mbit/s (la vidéo en demande {needed}). Reprise dès quelques secondes d’avance.',
   'player.p2pSpeedSlow':
@@ -313,6 +321,13 @@ export const EN: Record<TranslationKey, string> = {
   'player.reconnecting': 'Reconnecting to the room…',
   'player.waitingClick': 'Waiting for your click',
   'player.buffering': 'Buffering…',
+  'player.quality': 'Quality',
+  'player.qualityOriginal': 'Original',
+  'player.qualityAdaptive': 'Adaptive',
+  'player.qualityOriginalHint': 'The original file, buffered: the best picture, if {name}’s upload speed keeps up.',
+  'player.qualityAdaptiveHint':
+    'Streamed like a video call: the resolution adapts to the connection, playback does not stop to load.',
+  'player.switchAdaptive': 'Switch to adaptive quality',
   'player.p2pSpeed': 'Receiving from {name}: {received} Mbit/s (the video needs {needed}). Resuming once a few seconds are loaded.',
   'player.p2pSpeedSlow':
     'Receiving from {name}: {received} Mbit/s, the video needs {needed}: {name}’s upload speed is too low, playback will keep pausing to load.',

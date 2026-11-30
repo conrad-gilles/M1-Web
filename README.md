@@ -167,6 +167,24 @@ elle se met en pause pour charger (environ 2 à 3 Mbit/s pour un film 1080p
 courant). Vérifié entre deux Chromium, de Firefox vers Chromium et entre deux
 Firefox (vidéo 1080p de 50 Mo, envoi limité à 60 Ko/s puis à 1,5 Mo/s).
 
+**Qualité : Originale ou Adaptée.** Chaque spectateur choisit au-dessus du
+lecteur (choix retenu ; le lecteur propose « Adaptée » quand le débit ne suit
+pas) :
+
+- **Originale** : le fichier lui-même, mis en mémoire tampon (meilleure image,
+  demande un débit montant suffisant chez celui qui partage) ;
+- **Adaptée** : le navigateur de celui qui partage diffuse ce que joue son
+  propre lecteur, comme un appel vidéo ; la résolution s'adapte toute seule à
+  la connexion et la lecture ne s'arrête pas pour charger.
+
+Dans les deux cas, le lecteur et les commandes sont les mêmes : lecture,
+pause, déplacements et ±10 s de n'importe qui pilotent tout le salon (le
+lecteur de celui qui partage suit le salon, la diffusion montre ce qu'il
+joue). Toujours gratuit et direct : rien ne passe par le serveur ni par le
+stockage. Celui qui partage doit garder l'onglet ouvert, de préférence au
+premier plan (un onglet caché peut ralentir l'image). Vérifié entre deux
+Chromium et entre deux Firefox.
+
 ### Dossiers et téléchargement
 
 - **Synchroniser un dossier local** (sans rien envoyer) : dans l'onglet

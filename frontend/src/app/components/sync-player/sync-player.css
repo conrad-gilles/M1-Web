@@ -272,3 +272,34 @@ video:focus-visible { outline-offset: -3px; }
   background: var(--info-bg);
   color: var(--info-fg);
 }
+
+/* Partage direct : choix de la qualité (originale ou adaptée), propre à chaque spectateur. */
+.quality {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.quality button {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+  color: var(--text);
+  background: var(--soft-bg);
+}
+
+.quality button[aria-pressed='true'] {
+  color: white;
+  background: var(--accent);
+}
+
+.switch-quality {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 600px) {
+  .quality button { min-height: 2.75rem; }
+}

@@ -50,6 +50,17 @@ const REBUFFER_STREAK_MS = 60_000;
 export const REBUFFER_MAX_WAIT_MS = 40_000;
 /** HTMLMediaElement.NETWORK_IDLE : le navigateur a cessé de télécharger (il juge en avoir assez). */
 const NETWORK_IDLE = 1;
+/** Partage direct : qualité choisie par ce spectateur, retenue d'une visite à l'autre. */
+const P2P_QUALITY_KEY = 'sharing_platform_p2p_quality';
+export type P2pQuality = 'original' | 'adaptive';
+
+function readP2pQuality(): P2pQuality {
+  try {
+    return localStorage.getItem(P2P_QUALITY_KEY) === 'adaptive' ? 'adaptive' : 'original';
+  } catch {
+    return 'original';
+  }
+}
 /** En pause, on recale le lecteur au-delà de cet écart (secondes). */
 const PAUSED_TOLERANCE = 0.05;
 /** HTMLMediaElement.HAVE_METADATA : durée connue, déplacement possible. */
@@ -162,6 +173,20 @@ export class SyncPlayerComponent implements OnDestroy {
    * fichier à choisir de nouveau par celui qui le partage (page rechargée).
    */
   readonly p2pStatus = signal<'idle' | 'connecting' | 'reshare'>('idle');
+  /**
+   * Partage direct, côté spectateur : « originale » lit le fichier lui-même
+   * (mis en mémoire tampon) ; « adaptée » reçoit ce que joue le lecteur de
+   * celui qui partage, comme un appel vidéo (la résolution suit le débit).
+   * Dans les deux cas, les commandes pilotent tout le salon.
+   */
+  readonly p2pQuality = signal<P2pQuality>(readP2pQuality());
+  /** Diffusion reçue (qualité adaptée) : affichée à la place d'une URL. */
+  readonly liveStream = signal<MediaStream | null>(null);
+  /** Ce participant regarde un partage direct d'un autre (le choix de qualité le concerne). */
+  readonly isP2pViewer = computed(() => {
+    const media = this.media();
+    return media?.source === 'p2p' && media.owner?.id !== this.session()?.participant.id;
+  });
   /** Proportions de la vidéo (largeur ÷ hauteur) : le cadre les prend, sans bandes noires. */
   readonly videoRatio = signal(16 / 9);
   /** Pendant un blocage d'un partage direct : débit reçu et débit de la vidéo (Mbit/s). */
@@ -273,6 +298,13 @@ export class SyncPlayerComponent implements OnDestroy {
       });
     });
 
+    // Qualité adaptée : le flux reçu est donné à l'élément (srcObject, pas d'URL).
+    effect(() => {
+      const stream = this.liveStream();
+      const element = this.player()?.nativeElement;
+      if (element && element.srcObject !== stream) element.srcObject = stream;
+    });
+
     // Après une reconnexion, le serveur a oublié nos signalements de buffering.
     effect(() => {
       if (this.online()) untracked(() => this.resetBuffering());
@@ -369,16 +401,19 @@ export class SyncPlayerComponent implements OnDestroy {
       return;
     }
 
+    if (this.p2pQuality() === 'adaptive') return this.startLive(media);
+
     this.p2pStatus.set('connecting');
     this.p2p
       .prepare(media)
       .then((url) => {
-        if (this.media()?.id !== media.id) return; // le salon a changé de média entre-temps
+        // Le salon a changé de média, ou le spectateur de qualité, entre-temps.
+        if (this.media()?.id !== media.id || this.p2pQuality() !== 'original') return;
         this.p2pStatus.set('idle');
         this.url.set(url);
       })
       .catch((error: unknown) => {
-        if (this.media()?.id !== media.id) return;
+        if (this.media()?.id !== media.id || this.p2pQuality() !== 'original') return;
         this.p2pStatus.set('idle');
         const code = error instanceof P2pError ? error.code : 'failed';
         console.warn('[SyncPlayer] Partage direct indisponible', code);
@@ -386,6 +421,63 @@ export class SyncPlayerComponent implements OnDestroy {
         if (code !== 'offline' && media.owner) this.p2p.forget(media.owner.id);
         this.error.set(this.t(P2P_ERRORS[code], { name }));
       });
+  }
+
+  /** Qualité adaptée : on reçoit ce que joue le lecteur de celui qui partage. */
+  private startLive(media: Media): void {
+    const name = media.owner?.name ?? '';
+    this.p2pStatus.set('connecting');
+    this.p2p
+      .watchLive(media, () => {
+        // Connexion perdue pendant la lecture : « Réessayer » en rouvre une.
+        if (this.media()?.id !== media.id || !this.liveStream()) return;
+        this.liveStream.set(null);
+        this.error.set(this.t('player.p2pInterrupted', { name }));
+      })
+      .then((stream) => {
+        if (this.media()?.id !== media.id || this.p2pQuality() !== 'adaptive') return;
+        this.p2pStatus.set('idle');
+        this.liveStream.set(stream);
+      })
+      .catch((error: unknown) => {
+        if (this.media()?.id !== media.id || this.p2pQuality() !== 'adaptive') return;
+        this.p2pStatus.set('idle');
+        const code = error instanceof P2pError ? error.code : 'failed';
+        console.warn('[SyncPlayer] Diffusion indisponible', code);
+        this.error.set(this.t(P2P_ERRORS[code], { name }));
+      });
+  }
+
+  /**
+   * Le spectateur change de qualité : on quitte le mode en cours (fichier ou
+   * diffusion) et on ouvre l'autre ; la lecture reprend où en est le salon.
+   */
+  setP2pQuality(quality: P2pQuality): void {
+    if (quality === this.p2pQuality()) return;
+    this.p2pQuality.set(quality);
+    try {
+      localStorage.setItem(P2P_QUALITY_KEY, quality);
+    } catch {
+      // stockage indisponible : le choix vaut pour cette page
+    }
+    const media = this.media();
+    if (!media || !this.isP2pViewer()) return;
+    console.debug('[SyncPlayer] Qualité du partage direct :', quality);
+    this.selfPlay = false;
+    this.selfPause = false;
+    this.selfSeek = null;
+    this.nativeCommandUntil = 0;
+    // L'ancien élément va disparaître : on le met nous-mêmes en pause, sinon
+    // sa pause (automatique au retrait) passerait pour celle de l'utilisateur.
+    const old = this.player()?.nativeElement;
+    if (old) this.selfPauseElement(old);
+    this.p2p.stopLive();
+    this.liveStream.set(null);
+    this.url.set('');
+    this.error.set('');
+    this.resetBuffering();
+    this.duration.set(media.duration ?? 0);
+    this.startP2p(media);
   }
 
   /** Copie déjà connue de ce participant : fichier choisi, ou dossier de même nom. */
@@ -444,6 +536,9 @@ export class SyncPlayerComponent implements OnDestroy {
     this.localKind.set(info.kind);
     this.url.set(this.objectUrl);
     console.debug('[SyncPlayer] Lecture du fichier local', file.name);
+    // Partage direct : ce lecteur est la source de la qualité adaptée.
+    const media = this.media();
+    if (media?.source === 'p2p') this.p2p.setLiveSource(media.id, () => this.player()?.nativeElement ?? null);
   }
 
   private releaseLocalFile(): void {
@@ -678,6 +773,7 @@ export class SyncPlayerComponent implements OnDestroy {
   }
 
   onNativeSeeked(): void {
+    if (this.liveStream()) return; // une diffusion ne se déplace pas : le salon s'en charge
     const element = this.player()?.nativeElement;
     const self = this.selfSeek;
     if (element && self && Date.now() - self.at < SELF_SEEK_MEMORY_MS && Math.abs(element.currentTime - self.target) < 0.25) {
@@ -705,7 +801,8 @@ export class SyncPlayerComponent implements OnDestroy {
     this.nativeCommandUntil = Date.now() + CORRECTION_INTERVAL_MS;
 
     const expected = this.clamp(expectedPosition(state, this.sync.serverNow()));
-    if (Math.abs(element.currentTime - expected) > NATIVE_SEEK_THRESHOLD && !this.atEnd(element)) {
+    const live = this.liveStream() !== null; // diffusion : pas de position propre
+    if (!live && Math.abs(element.currentTime - expected) > NATIVE_SEEK_THRESHOLD && !this.atEnd(element)) {
       console.debug('[SyncPlayer] Saut depuis les contrôles natifs', element.currentTime);
       this.command({ type: 'seek', position: this.clamp(element.currentTime) });
     }
@@ -753,24 +850,32 @@ export class SyncPlayerComponent implements OnDestroy {
   onLoadedMetadata(): void {
     const element = this.player()?.nativeElement;
     if (!element) return;
-    this.duration.set(Number.isFinite(element.duration) ? element.duration : 0);
-    if (element instanceof HTMLVideoElement && element.videoWidth > 0 && element.videoHeight > 0) {
-      this.videoRatio.set(element.videoWidth / element.videoHeight);
-    }
+    // Une diffusion n'a pas de durée (direct) : on garde celle du média.
+    if (!this.liveStream()) this.duration.set(Number.isFinite(element.duration) ? element.duration : 0);
+    this.onResize();
     this.applyVolume();
     this.apply();
   }
 
   onTimeUpdate(): void {
     const element = this.player()?.nativeElement;
-    if (element) this.position.set(element.currentTime);
+    if (element && !this.liveStream()) this.position.set(element.currentTime);
+  }
+
+  /** Taille de l'image connue ou changée (la diffusion adapte sa résolution) : proportions du cadre. */
+  onResize(): void {
+    const element = this.player()?.nativeElement;
+    if (element instanceof HTMLVideoElement && element.videoWidth > 0 && element.videoHeight > 0) {
+      this.videoRatio.set(element.videoWidth / element.videoHeight);
+    }
   }
 
   /** Fin du média : le salon passe en pause (le serveur ignore les doublons). */
   onEnded(): void {
     const state = this.state();
     const element = this.player()?.nativeElement;
-    if (!state || state.paused || !element) return;
+    // Diffusion : c'est le lecteur de celui qui partage qui signale la fin.
+    if (!state || state.paused || !element || this.liveStream()) return;
     this.command({ type: 'ended', version: state.version, position: element.duration });
   }
 
@@ -853,6 +958,9 @@ export class SyncPlayerComponent implements OnDestroy {
     this.media.set(null);
     this.url.set('');
     this.releaseLocalFile();
+    this.p2p.stopLive();
+    this.p2p.setLiveSource(null);
+    this.liveStream.set(null);
     clearTimeout(this.nativeTimer);
     this.chatTrack = undefined; // nouvel élément vidéo : nouvelle piste
     this.selfPlay = false;
@@ -881,7 +989,9 @@ export class SyncPlayerComponent implements OnDestroy {
     const state = this.state();
     if (!element || !state || this.media()?.id !== state.mediaId) return null;
     // Avant les métadonnées, on ne peut pas se déplacer : onLoadedMetadata rappellera apply().
-    return element.readyState >= HAVE_METADATA ? { element, state } : null;
+    // Une diffusion n'a rien à charger d'avance (et pas d'image tant que la source
+    // est en pause) : elle est prête dès que la connexion est établie.
+    return element.readyState >= HAVE_METADATA || this.liveStream() ? { element, state } : null;
   }
 
   /** Aligne le lecteur sur l'état partagé (appelé à chaque nouvel état). */
@@ -890,6 +1000,7 @@ export class SyncPlayerComponent implements OnDestroy {
     if (!current) return;
     const { element, state } = current;
 
+    if (this.liveStream()) return this.applyLive(element, state);
     if (state.paused) {
       this.selfPauseElement(element);
       element.playbackRate = state.rate;
@@ -902,6 +1013,19 @@ export class SyncPlayerComponent implements OnDestroy {
       this.resume(element);
     }
     this.position.set(element.currentTime);
+  }
+
+  /**
+   * Diffusion (qualité adaptée) : l'image vient du lecteur de celui qui
+   * partage, déjà synchronisé. On ne fait que lire ou mettre en pause ; la
+   * position affichée est celle du salon.
+   */
+  private applyLive(element: HTMLMediaElement, state: PlaybackState): void {
+    this.drift.set(null);
+    if (this.scrubPosition() === null) this.position.set(this.clamp(expectedPosition(state, this.sync.serverNow())));
+    if (Date.now() < this.nativeCommandUntil) return;
+    if (state.paused) this.selfPauseElement(element);
+    else this.resume(element);
   }
 
   /** Corrige la dérive : rien, léger changement de vitesse, ou saut. */
@@ -950,6 +1074,11 @@ export class SyncPlayerComponent implements OnDestroy {
     if (!current) return;
     const { element, state } = current;
 
+    if (this.liveStream()) {
+      // Diffusion affichée : prêt pour le lancement automatique (pas de mise en mémoire tampon ici).
+      this.reportReady(false);
+      return this.applyLive(element, state);
+    }
     if (this.scrubPosition() === null) this.position.set(element.currentTime);
     const stalled = this.watchBuffering(element, state);
     this.reportReady(stalled);

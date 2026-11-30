@@ -67,6 +67,29 @@
       <p class="message loading" role="status">{{ t('player.p2pConnecting', { name: current.owner?.name ?? '' }) }}</p>
     }
 
+    @if (isP2pViewer()) {
+      <!-- Partage direct : chaque spectateur choisit sa qualité, selon sa connexion. -->
+      <div class="quality" role="group" [attr.aria-label]="t('player.quality')">
+        <span>{{ t('player.quality') }}</span>
+        <button
+          type="button"
+          [attr.aria-pressed]="p2pQuality() === 'original'"
+          [title]="t('player.qualityOriginalHint', { name: current.owner?.name ?? '' })"
+          (click)="setP2pQuality('original')"
+        >
+          {{ t('player.qualityOriginal') }}
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="p2pQuality() === 'adaptive'"
+          [title]="t('player.qualityAdaptiveHint')"
+          (click)="setP2pQuality('adaptive')"
+        >
+          {{ t('player.qualityAdaptive') }}
+        </button>
+      </div>
+    }
+
     <!-- Un seul jeu de contrôles, le nôtre, aussi en plein écran : le lecteur
          n'affiche pas les contrôles du navigateur. Le cadre (#stage) contient
          la vidéo, les contrôles et, en plein écran, la discussion : c'est lui
@@ -75,7 +98,7 @@
       #stage
       class="stage"
       [style.--video-ratio]="videoRatio()"
-      [class.video]="playerKind() === 'video' && url()"
+      [class.video]="playerKind() === 'video' && (url() || liveStream())"
       [class.fullscreen]="fullscreenActive()"
       [class.idle]="controlsIdle() && !paused()"
       (mousemove)="wake()"
@@ -83,13 +106,14 @@
       (keydown)="onKey($event)"
     >
       <div class="screen">
-        @if (!url()) {
-          <!-- URL pas encore reçue, ou fichier local pas encore choisi. -->
+        @if (!url() && !liveStream()) {
+          <!-- URL pas encore reçue, fichier local pas encore choisi, ou diffusion en cours d'ouverture. -->
         } @else if (playerKind() === 'video') {
           <!-- Clic sur l'image : lecture / pause ; double-clic : plein écran. -->
+          <!-- Qualité adaptée : pas d'URL, le flux reçu est donné à srcObject. -->
           <video
             #player
-            [src]="url()"
+            [attr.src]="url() || null"
             preload="auto"
             playsinline
             tabindex="0"
@@ -100,6 +124,7 @@
             (seeked)="onNativeSeeked()"
             (volumechange)="onVolumeChange()"
             (loadedmetadata)="onLoadedMetadata()"
+            (resize)="onResize()"
             (timeupdate)="onTimeUpdate()"
             (ended)="onEnded()"
             (error)="onMediaError()"
@@ -117,7 +142,7 @@
         } @else {
           <audio
             #player
-            [src]="url()"
+            [attr.src]="url() || null"
             preload="auto"
             (play)="onNativePlay()"
             (pause)="onNativePause()"
@@ -181,7 +206,7 @@
                 {{ t('player.chat') }}
               </button>
             }
-            @if (playerKind() === 'video' && url()) {
+            @if (playerKind() === 'video' && (url() || liveStream())) {
               <button type="button" (click)="toggleFullscreen()">
                 {{ fullscreenActive() ? t('player.exitFullscreen') : t('player.fullscreen') }}
               </button>
@@ -212,6 +237,11 @@
             name: media()?.owner?.name ?? '',
           })
         }}
+        @if (speed.received < speed.needed && p2pQuality() === 'original') {
+          <button type="button" class="switch-quality" (click)="setP2pQuality('adaptive')">
+            {{ t('player.switchAdaptive') }}
+          </button>
+        }
       </p>
     }
   } @else if (!error()) {

@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Media } from '../models/media.model';
 import { SyncService } from '../services/sync.service';
+import { LiveSharing, LiveSignal } from './p2p-live';
 import { FileChannel, FileClient, P2pError, STALL_MS, serveChannel } from './p2p-transfer';
 
 /** Serveur STUN public et gratuit : il aide deux navigateurs à se trouver. Pas de TURN (payant). */
@@ -55,13 +56,18 @@ export class P2pService {
   private readonly streams = new Map<string, { ownerId: string; size: number; mime: string }>();
   /** Octets reçus récemment par média (instant, taille), pour mesurer le débit. */
   private readonly received = new Map<string, { at: number; bytes: number }[]>();
+  /** Qualité adaptée : diffusion de ce que joue le lecteur (voir p2p-live.ts). */
+  private readonly live = new LiveSharing((to, data) => this.sync.sendSignal(to, data));
   /** Identifiant de cette page, pour que le service worker s'adresse à elle. */
   readonly pageId = crypto.randomUUID();
   private worker?: Promise<void>;
 
   constructor() {
     this.sync.signals$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(({ from, data }) => {
-      void this.onSignal(from, data as Signal).catch((error) => console.error('[P2P] Signal ignoré', error));
+      const signal = data as Signal | LiveSignal;
+      const handled =
+        'live' in signal && signal.live ? this.live.onSignal(from, signal) : this.onSignal(from, signal as Signal);
+      void handled.catch((error) => console.error('[P2P] Signal ignoré', error));
     });
     navigator.serviceWorker?.addEventListener('message', (event) => this.onWorkerRequest(event));
     // Les messages du service worker sont distribués tout de suite, même avant la fin du chargement.
@@ -119,6 +125,30 @@ export class P2pService {
     // Une fenêtre courte suffit : on ne garde pas d'historique.
     while (samples.length && samples[0].at < Date.now() - SPEED_WINDOW_MS) samples.shift();
     this.received.set(mediaId, samples);
+  }
+
+  // --- Qualité adaptée (diffusion) ---------------------------------------------------
+
+  /** Celui qui partage : son lecteur joue ce média et peut le diffuser (null : plus rien). */
+  setLiveSource(mediaId: string | null, element?: () => HTMLMediaElement | null): void {
+    this.live.setSource(mediaId, element);
+  }
+
+  /**
+   * Spectateur : reçoit la diffusion du média par celui qui le partage.
+   * `onLost` est appelé si la connexion tombe ensuite. Échoue avec une P2pError.
+   */
+  watchLive(media: Media, onLost: () => void): Promise<MediaStream> {
+    const ownerId = media.owner?.id;
+    if (!ownerId) return Promise.reject(new P2pError('failed'));
+    if (!this.sync.participants().some((participant) => participant.id === ownerId)) {
+      return Promise.reject(new P2pError('offline'));
+    }
+    return this.live.watch(media.id, ownerId, onLost);
+  }
+
+  stopLive(): void {
+    this.live.stopWatching();
   }
 
   /** Oublie la connexion à un pair (pour réessayer après un échec). */

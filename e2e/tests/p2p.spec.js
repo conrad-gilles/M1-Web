@@ -36,6 +36,48 @@ function watchUploads(page) {
   return uploads;
 }
 
+test("qualité adaptée : Sam voit ce que joue le lecteur d'Alex et pilote tout le salon", async ({ page, browser }) => {
+  const uploads = watchUploads(page);
+  const code = await createRoom(page, "Alex");
+  const sam = await newPerson(browser);
+  uploads.push(...watchUploads(sam));
+  await joinRoom(sam, code, "Sam");
+
+  await shareLive(page, "Film diffusé");
+  await sam.locator(".media-card", { hasText: "Film diffusé" }).locator(".media-actions button", { hasText: "▶" }).click();
+  await readyVideo(page);
+  // Celui qui partage n'a pas de choix de qualité ; le spectateur, si.
+  await expect(page.locator("app-sync-player .quality")).toHaveCount(0);
+  await sam.getByRole("button", { name: "Adaptée" }).click();
+  await expect(sam.getByRole("button", { name: "Adaptée" })).toHaveAttribute("aria-pressed", "true");
+  await sam.waitForFunction(() => !!document.querySelector("app-sync-player video")?.srcObject, null, { timeout: 30_000 });
+  expect(await sam.evaluate(() => document.querySelector("app-sync-player video").hasAttribute("src"))).toBe(false);
+
+  // Lancement automatique : le lecteur d'Alex joue, Sam reçoit des images.
+  await expect.poll(async () => (await player(page)).time).toBeGreaterThan(1);
+  await expect
+    .poll(() => sam.evaluate(() => document.querySelector("app-sync-player video").videoWidth), { timeout: 20_000 })
+    .toBeGreaterThan(0);
+
+  // Pause depuis les contrôles natifs de Sam : tout le salon s'arrête.
+  await sam.evaluate(() => document.querySelector("app-sync-player video").pause());
+  await expect.poll(async () => (await player(page)).paused).toBe(true);
+
+  // Déplacement demandé par Sam : le lecteur d'Alex (la source) s'y place.
+  await seekTo(sam, 5);
+  await expect.poll(async () => (await player(page)).time).toBeGreaterThan(4.9);
+  await expect(sam.locator("app-sync-player .timeline span").first()).toHaveText("0:05");
+
+  // Retour en qualité originale : le fichier, à la position du salon.
+  await sam.getByRole("button", { name: "Originale" }).click();
+  await readyVideo(sam);
+  expect(await sam.evaluate(() => document.querySelector("app-sync-player video").currentSrc)).toContain("/p2p-stream/");
+  await expect.poll(async () => (await player(sam)).time).toBeGreaterThan(4.9);
+  expect((await player(page)).paused).toBe(true);
+
+  expect(uploads).toEqual([]);
+});
+
 test("Sam lit en direct le fichier d'Alex, synchronisé, sans rien envoyer au serveur", async ({ page, browser }) => {
   const uploads = watchUploads(page);
   const code = await createRoom(page, "Alex");
