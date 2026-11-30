@@ -382,17 +382,20 @@ Environment variables (Render dashboard only, never in Git):
 | `JWT_SECRET` | A long random string: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `NODE_VERSION` | `22` |
 | `TRUST_PROXY` | `1`, so rate limits per IP see the visitor's address behind Render's proxy |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The B2 settings (§7.1), all five or none: with only some of them the server refuses to start |
 
 The server refuses to start without `JWT_SECRET`: the fallback secret in `app.js` is visible in the
-public repo, so anyone could forge tokens with it. The B2 settings (`S3_*`, §7.1) join this list in
-phase 3.4.
+public repo, so anyone could forge tokens with it.
 
 **Step 2 setup: Render auto-deploy** (roadmap step 2, §9)
 
 In the service's **Settings**:
 - **Health Check Path:** `/api/health`
-- **Auto-Deploy:** *After CI checks pass*
-- **Build Filters → Included paths:** `backend/**`, `frontend/**`
+- **Auto-Deploy:** *Off*. Render's GitHub app never received the pushes of this repository (it belongs
+  to the teammate's account), so the CI deploys instead: the `deploy` job of
+  `.github/workflows/ci.yml` runs after the `backend`, `frontend` and `e2e` jobs pass, only on a push to
+  `sharing-platform`, and calls the service's **Deploy Hook** (Settings → Deploy Hook), stored in the
+  GitHub secret `RENDER_DEPLOY_HOOK`. Without the secret the job is skipped with a warning.
 
 **Step 2 setup: GitHub branch protection**
 
@@ -406,8 +409,8 @@ In the service's **Settings**:
 4. Something broke? Render → **Events** → *Rollback* to the previous deploy, then fix on a branch.
 
 **Known limitations of the current deployment**
-- **Uploaded files disappear** on every restart, redeploy and sleep: they stay on Render's local disk
-  until storage moves to Backblaze B2 (§7.1, phase 3.4).
+- **B2 daily download allowance:** the free plan caps downloads per day; past it, playback fails with
+  a `403` that the player explains. Uploaded files themselves survive restarts since they live in B2.
 - **Cold start:** after 15 minutes without traffic, the first request waits about a minute.
 - **Atlas pause takes the app down:** after 30 days without any connection, Atlas pauses the free
   cluster. `server.js` refuses to start without the database, so Render keeps restarting the service and
@@ -541,8 +544,10 @@ for demos of phases 3.1 to 3.3; if it becomes annoying, do phase 3.4 earlier.
 Phases 3.1, 3.2 and 3.3 are implemented, together with the two backend changes of step 1 (§7.2) and
 the CI workflow of step 2. **Phase 3.4 is implemented (November 2026, branch `sharing-platform-gilles`):**
 the B2 bucket (`sharing-platform-media`, EU region) exists and the app uses it whenever the `S3_*`
-variables are set; the round trip was checked against the real bucket. Still to do for 3.4: add the
-five `S3_*` variables on Render. Phases 3.5 to 3.7 are partly done (video types, in-browser conversion,
+variables are set; the round trip was checked against the real bucket. The five `S3_*` variables are
+set on Render since 30 November 2026; checked in production: upload, presigned URL (200, Range 206),
+CORS for the Render origin, download, and the file removed from the bucket when the room is deleted.
+Phases 3.5 to 3.7 are partly done (video types, in-browser conversion,
 see below).
 
 | Item | Where |
