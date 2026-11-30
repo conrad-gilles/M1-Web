@@ -57,6 +57,7 @@ Le backend contient également ses propres consignes pour les assistants :
 Node.js, Express, Mongoose, MongoDB, l’authentification, Multer, les uploads,
 les logs et les tests.
 
+
 Les fichiers audio présents dans `frontend-starter/fichiers-audio-de-test/` sont
 des fixtures fournies pour les essais. Aucun fichier uploadé, dossier de
 dépendances (`node_modules`), fichier `.env` ou identifiant local n’est inclus.
