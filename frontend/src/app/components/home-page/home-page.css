@@ -1,9 +1,21 @@
-:host { display: block; }
+:host { display: block; height: 100%; }
+
+/* Les deux formulaires, côte à côte et centrés : rien d'autre à lire avant d'agir. */
+.home {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 900px;
+  min-height: 100%;
+  margin: 0 auto;
+}
 
 .grid {
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   align-items: start;
 }
+
+.card h2 { margin-top: 0; }
 
 .code {
   font-family: ui-monospace, monospace;
@@ -13,13 +25,14 @@
 }
 
 .message {
-  margin: 0.75rem 0;
+  margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
   font-size: 0.9rem;
 }
 
 .message.error {
+  margin: 0.75rem 0 0;
   background: var(--error-bg);
   color: var(--error-fg);
 }

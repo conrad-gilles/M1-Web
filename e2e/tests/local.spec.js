@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { SONG, createRoom, gap, joinRoom, newPerson, playButton, player } from "./helpers.js";
+import { SONG, createRoom, gap, joinRoom, newPerson, openTab, playButton, player } from "./helpers.js";
 
 /*
  * Fichiers locaux synchronisés : rien n'est envoyé, chaque participant choisit
@@ -25,6 +25,7 @@ function watchUploads(page) {
 }
 
 async function declareLocal(page, file, title) {
+  await openTab(page, "Fichier local");
   const card = page.locator("app-local-media");
   await card.getByRole("textbox", { name: "Titre" }).fill(title);
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(file);
@@ -76,9 +77,13 @@ test("deux personnes lisent chacune leur copie locale, synchronisées, sans rien
   expect(samUploads).toEqual([]);
 });
 
-test("l'upload reste disponible à côté des fichiers locaux", async ({ page }) => {
+test("l'upload reste disponible à côté des fichiers locaux, chacun dans son onglet", async ({ page }) => {
   await createRoom(page, "Alex");
 
   await expect(page.getByRole("heading", { name: "Ajouter un média" })).toBeVisible();
+  await openTab(page, "Fichier local");
   await expect(page.getByRole("heading", { name: "Synchroniser un fichier local" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ajouter un média" })).toBeHidden();
+  await openTab(page, "Envoyer");
+  await expect(page.getByRole("heading", { name: "Ajouter un média" })).toBeVisible();
 });

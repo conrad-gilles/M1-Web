@@ -1,11 +1,14 @@
-<article class="card">
-  <div class="row">
+<article class="card player">
+  <!-- Une seule ligne d'en-tête : titre du lecteur, média en cours, état. -->
+  <div class="head">
     <h2>{{ t('player.title') }}</h2>
+    @if (media(); as current) {
+      <p class="now-playing">{{ t('player.nowPlaying') }} <b>{{ current.title }}</b></p>
+    }
     <span class="status" [class.offline]="!online()" role="status">{{ syncLabel() }}</span>
   </div>
 
   @if (media(); as current) {
-    <p class="now-playing">{{ t('player.nowPlaying') }} <b>{{ current.title }}</b></p>
 
     @if (needsLocalFile()) {
       <!-- Média local : rien n'est téléchargé, chacun choisit sa propre copie. -->
@@ -121,25 +124,7 @@
       <button type="button" class="gesture" (click)="enableSound()">{{ t('player.join') }}</button>
     }
 
-    <div class="timeline">
-      <span aria-hidden="true">{{ formatTime(shownPosition()) }}</span>
-      <input
-        type="range"
-        min="0"
-        step="0.1"
-        [max]="duration()"
-        [value]="shownPosition()"
-        [disabled]="!online() || duration() === 0"
-        (input)="onScrub($event)"
-        (change)="onScrubEnd($event)"
-        [attr.aria-label]="t('player.position')"
-        [attr.aria-valuetext]="
-          t('player.positionOf', { position: formatTime(shownPosition()), duration: formatTime(duration()) })
-        "
-      />
-      <span aria-hidden="true">{{ formatTime(duration()) }}</span>
-    </div>
-
+    <!-- Une seule rangée : commandes du salon, position, réglages locaux. -->
     <div class="controls">
       <button type="button" (click)="skip(-10)" [disabled]="!online()" [attr.aria-label]="t('player.back10')">
         −10 s
@@ -150,6 +135,25 @@
       <button type="button" (click)="skip(10)" [disabled]="!online()" [attr.aria-label]="t('player.forward10')">
         +10 s
       </button>
+
+      <div class="timeline">
+        <span aria-hidden="true">{{ formatTime(shownPosition()) }}</span>
+        <input
+          type="range"
+          min="0"
+          step="0.1"
+          [max]="duration()"
+          [value]="shownPosition()"
+          [disabled]="!online() || duration() === 0"
+          (input)="onScrub($event)"
+          (change)="onScrubEnd($event)"
+          [attr.aria-label]="t('player.position')"
+          [attr.aria-valuetext]="
+            t('player.positionOf', { position: formatTime(shownPosition()), duration: formatTime(duration()) })
+          "
+        />
+        <span aria-hidden="true">{{ formatTime(duration()) }}</span>
+      </div>
 
       <span class="local">
         <button type="button" (click)="toggleMute()" [attr.aria-pressed]="muted()">

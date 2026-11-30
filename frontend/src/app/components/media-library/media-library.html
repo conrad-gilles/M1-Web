@@ -1,7 +1,23 @@
-<section>
-  <div class="grid">
-    <div class="column">
-      <article class="card">
+<section class="library">
+  <!-- Ajouter un média : trois façons, en onglets plutôt qu'en cartes empilées.
+       [hidden] garde les onglets en vie : un envoi en cours continue. -->
+  <article class="card add-panel">
+    <div class="tabs" role="tablist" [attr.aria-label]="t('library.addTabs')">
+      @for (item of tabs; track item.id) {
+        <button
+          type="button"
+          role="tab"
+          [id]="'tab-' + item.id"
+          [attr.aria-selected]="tab() === item.id"
+          [attr.aria-controls]="'panel-' + item.id"
+          (click)="tab.set(item.id)"
+        >
+          {{ t(item.label) }}
+        </button>
+      }
+    </div>
+
+    <div role="tabpanel" id="panel-upload" aria-labelledby="tab-upload" [hidden]="tab() !== 'upload'">
         <h2>{{ t('upload.title') }}</h2>
 
         <label>{{ t('upload.titleField') }}<input [formControl]="title" /></label>
@@ -24,7 +40,7 @@
           <p class="message warning" role="status">{{ fileWarning() }}</p>
         }
 
-        <button type="button" (click)="upload()" [disabled]="!file || busy()">
+        <button type="button" class="send" (click)="upload()" [disabled]="!file || busy()">
           {{ converting() ? t('upload.converting') : uploading() ? t('upload.sending') : t('upload.send') }}
         </button>
 
@@ -89,16 +105,20 @@
         @if (folderError()) {
           <p class="message error" role="alert">{{ folderError() }}</p>
         }
-      </article>
-
-      <!-- Fonction distincte de l'upload : le fichier n'est jamais envoyé. -->
-      <app-local-media (declared)="onLocalDeclared()" />
-
-      <!-- Partage direct (P2P) : le fichier part de cet appareil vers les autres navigateurs. -->
-      <app-p2p-share (shared)="onLocalDeclared()" />
     </div>
 
-    <article class="card">
+    <!-- Fonction distincte de l'upload : le fichier n'est jamais envoyé. -->
+    <div role="tabpanel" id="panel-local" aria-labelledby="tab-local" [hidden]="tab() !== 'local'">
+      <app-local-media (declared)="onLocalDeclared()" />
+    </div>
+
+    <!-- Partage direct (P2P) : le fichier part de cet appareil vers les autres navigateurs. -->
+    <div role="tabpanel" id="panel-p2p" aria-labelledby="tab-p2p" [hidden]="tab() !== 'p2p'">
+      <app-p2p-share (shared)="onLocalDeclared()" />
+    </div>
+  </article>
+
+  <article class="card list-panel">
       <div class="row">
         <h2>{{ t('library.title') }}</h2>
         <button type="button" (click)="load()" [disabled]="loading()">{{ t('library.refresh') }}</button>
@@ -200,6 +220,5 @@
           {{ t('library.next') }}
         </button>
       </nav>
-    </article>
-  </div>
+  </article>
 </section>

@@ -1,9 +1,6 @@
-<section>
-  <div class="hero">
-    <p class="eyebrow">WATCH PARTY</p>
-    <h1>{{ t('home.title') }}</h1>
-    <p>{{ t('home.lead') }}</p>
-  </div>
+<section class="home">
+  <!-- Le site se présente déjà dans l'en-tête : titre pour les lecteurs d'écran seulement. -->
+  <h1 class="visually-hidden">{{ t('home.title') }}</h1>
 
   @if (roomClosed) {
     <p class="message info" role="status">{{ t('home.closed') }}</p>

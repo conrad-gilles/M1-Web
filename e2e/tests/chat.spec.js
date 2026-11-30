@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { createRoom, joinRoom, newPerson } from "./helpers.js";
+import { createRoom, joinRoom, newPerson, uploadCard } from "./helpers.js";
 
 /* Discussion du salon : en temps réel, historique pour les arrivants, texte jamais interprété. */
 
@@ -39,7 +39,7 @@ test("en plein écran, un message apparaît par-dessus la vidéo puis s'efface",
   const code = await createRoom(page, "Alex");
   const sam = await newPerson(browser);
   await joinRoom(sam, code, "Sam");
-  const card = page.locator("article", { has: page.getByRole("heading", { name: "Ajouter un média" }) });
+  const card = uploadCard(page);
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(path.resolve(import.meta.dirname, "../fixtures/clip.mp4"));
   await card.getByRole("button", { name: "Envoyer" }).click();
   await page.locator(".media-actions button", { hasText: "▶" }).first().click();

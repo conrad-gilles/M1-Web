@@ -5,7 +5,7 @@ import { createRoom } from "./helpers.js";
 
 const colors = (page) =>
   page.evaluate(() => {
-    const card = getComputedStyle(document.querySelector(".card"));
+    const card = getComputedStyle(document.querySelector(".card:not(.room-bar)"));
     return { theme: document.documentElement.dataset.theme, page: getComputedStyle(document.body).backgroundColor, card: card.backgroundColor, text: card.color };
   });
 

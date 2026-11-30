@@ -48,11 +48,18 @@ export const joinError = (page) =>
   page.getByRole("article").filter({ hasText: "Rejoindre un salon" }).locator(".message.error");
 
 /**
- * Carte « Ajouter un média » (upload). La carte « Synchroniser un fichier
- * local » a aussi un champ Titre et un champ fichier : on vise donc la bonne.
+ * Panneau « Envoyer » (upload) des onglets « Ajouter un média ». Les onglets
+ * « Fichier local » et « En direct (P2P) » ont aussi un champ Titre et un
+ * champ fichier : on vise donc le bon panneau.
  */
-export const uploadCard = (page) =>
-  page.locator("article", { has: page.getByRole("heading", { name: "Ajouter un média" }) });
+export const uploadCard = (page) => page.locator("#panel-upload");
+
+/** Ouvre un onglet de « Ajouter un média » (« Envoyer », « Fichier local », « En direct (P2P) »). */
+export async function openTab(page, name) {
+  const tab = page.getByRole("tab", { name, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
 
 /** Ajoute le MP3 de test au salon. */
 export async function uploadSong(page, title = "Song 1") {

@@ -1,4 +1,15 @@
-:host { display: block; }
+/* Ordinateur : application à la hauteur de la fenêtre, en-tête en haut,
+   contenu dessous (main défile seul) ; la page du salon tient sur un écran.
+   Téléphone et tablette : la page défile normalement. */
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+@media (min-width: 1000px) {
+  :host { height: 100dvh; }
+}
 
 /* Choix de la langue : FR / EN, la langue active est mise en avant. */
 .language {
@@ -27,4 +38,12 @@
   vertical-align: middle;
   background: transparent;
   border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* Téléphones : en-tête sur une seule ligne. Le lien vers le salon est retiré
+   (le code est affiché dans la barre du salon, l'accueil propose d'y revenir). */
+@media (max-width: 600px) {
+  .room-link { display: none; }
+  .language { margin-left: 0.25rem; }
+  .theme-toggle { margin-left: 0.25rem; }
 }

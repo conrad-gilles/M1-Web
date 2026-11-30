@@ -1,19 +1,77 @@
-:host { display: block; }
+/*
+ * Tableau de bord du salon.
+ * Ordinateur (≥ 1000 px) : une grille à la hauteur de la fenêtre, sans
+ * défilement de la page ; chaque panneau défile seul si son contenu dépasse.
+ *   ┌ barre du salon (code, actions, participants) ───────────┐
+ *   │ lecteur                              │ discussion        │
+ *   │ ajouter un média │ médias du salon   │                   │
+ * Téléphone et tablette : les panneaux s'empilent et la page défile.
+ */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+@media (min-width: 1000px) {
+  :host {
+    display: grid;
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 22rem);
+    /* Le lecteur prend la place dont il a besoin (peu pour un audio, jusqu'à 62 %
+       pour une vidéo) ; l'ajout de média et la liste ont le reste. */
+    grid-template-rows: auto fit-content(62%) minmax(14rem, 1fr);
+    grid-template-areas:
+      'bar bar'
+      'player chat'
+      'library chat';
+  }
+
+  .room-bar { grid-area: bar; }
+  .area-player { grid-area: player; min-height: 0; }
+  .area-chat { grid-area: chat; min-height: 0; }
+  .area-library { grid-area: library; min-height: 0; }
+  .load-error { grid-column: 1 / -1; }
+}
+
+/* --- Barre du salon : code, actions, participants sur une ligne ------------ */
+.room-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.6rem 1rem;
+  color: white;
+  background: linear-gradient(120deg, #123d32, #276c57);
+}
+
+.room-id {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.eyebrow {
+  margin: 0;
+  opacity: 0.8;
+}
 
 .code {
-  margin: 0.2rem 0;
+  margin: 0;
   font-family: ui-monospace, monospace;
-  font-size: clamp(2rem, 8vw, 3.2rem);
-  letter-spacing: 0.3em;
+  font-size: 1.6rem;
+  letter-spacing: 0.2em;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.4rem;
 }
 
 .actions button {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.8rem;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.5);
 }
@@ -24,44 +82,61 @@
   border-color: #b3261e;
 }
 
-/* Téléphones : boutons d'action en grille de deux colonnes. */
-@media (max-width: 480px) {
-  .actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
+.participants {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin-left: auto;
 }
 
-.card {
-  margin-bottom: 1rem;
+.participants h2 {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.85;
 }
 
 .participants ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.5rem 0 0;
+  gap: 0.35rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .participants li {
-  padding: 0.3rem 0.7rem;
+  padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  background: var(--soft-bg);
+  font-size: 0.9rem;
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .badge {
   margin-left: 0.3rem;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.75rem;
-  color: #fff;
-  background: #1d755e;
+  font-size: 0.7rem;
+  color: #123d32;
+  background: #ffffff;
+}
+
+/* Téléphones : actions en grille de deux colonnes, boutons faciles à toucher. */
+@media (max-width: 480px) {
+  .room-bar { padding: 0.6rem 0.75rem; }
+  .code { font-size: 1.35rem; }
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .actions button { min-height: 2.75rem; }
+  .participants { margin-left: 0; }
 }
 
 .message {
-  margin: 0.5rem 0;
+  margin: 0;
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
   font-size: 0.9rem;

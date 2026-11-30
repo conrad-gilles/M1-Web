@@ -124,6 +124,55 @@ describe('MediaLibraryComponent', () => {
     });
   });
 
+  describe('onglets « Ajouter un média »', () => {
+    const tabs = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const panel = (id: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`#panel-${id}`)!;
+
+    it('affiche trois onglets, « Envoyer » sélectionné par défaut', () => {
+      create();
+
+      expect(tabs().map((tab) => tab.textContent?.trim())).toEqual([
+        'Envoyer',
+        'Fichier local',
+        'En direct (P2P)',
+      ]);
+      expect(tabs()[0].getAttribute('aria-selected')).toBe('true');
+      expect(panel('upload').hidden).toBe(false);
+      expect(panel('local').hidden).toBe(true);
+      expect(panel('p2p').hidden).toBe(true);
+    });
+
+    it('un clic sur un onglet affiche seulement son panneau', () => {
+      create();
+
+      tabs()[2].click();
+      fixture.detectChanges();
+
+      expect(component.tab()).toBe('p2p');
+      expect(tabs()[2].getAttribute('aria-selected')).toBe('true');
+      expect(tabs()[0].getAttribute('aria-selected')).toBe('false');
+      expect(panel('upload').hidden).toBe(true);
+      expect(panel('p2p').hidden).toBe(false);
+      expect(panel('p2p').querySelector('app-p2p-share')).not.toBeNull();
+
+      tabs()[1].click();
+      fixture.detectChanges();
+      expect(panel('local').hidden).toBe(false);
+      expect(panel('local').querySelector('app-local-media')).not.toBeNull();
+    });
+
+    it('la liste des médias reste visible quel que soit l’onglet', () => {
+      create();
+
+      tabs()[1].click();
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('.list-panel .media-card').length).toBe(2);
+    });
+  });
+
   describe('suppression', () => {
     it('affiche un bouton « Supprimer » dans chaque card', () => {
       create();
@@ -247,7 +296,7 @@ describe('MediaLibraryComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('progress')?.getAttribute('value')).toBe('25');
       expect(root.querySelector<HTMLInputElement>('input[type="file"]')?.disabled).toBe(true);
-      expect(root.querySelector<HTMLButtonElement>('.card button')?.disabled).toBe(true);
+      expect(root.querySelector<HTMLButtonElement>('button.send')?.disabled).toBe(true);
 
       component.upload(); // ignoré : une seconde requête ferait échouer http.verify()
       request.flush(track('new', 'Mon titre'));
@@ -497,7 +546,7 @@ describe('MediaLibraryComponent', () => {
       expect(root.querySelector('.message.warning')?.textContent).toContain(
         'Fichier de 1.5 Go : le stockage gratuit ne permet que 1 Go de lecture par jour',
       );
-      expect(root.querySelector<HTMLButtonElement>('.card button')?.disabled).toBe(false);
+      expect(root.querySelector<HTMLButtonElement>('button.send')?.disabled).toBe(false);
     });
 
     it('le serveur plein (507) affiche son message clair', () => {
@@ -565,7 +614,7 @@ describe('MediaLibraryComponent', () => {
         "Conversion d'un gros fichier (250.0 Mo, 200 Mo recommandés au plus)",
       );
       // L'envoi reste possible.
-      expect(root.querySelector<HTMLButtonElement>('.card button')?.disabled).toBe(false);
+      expect(root.querySelector<HTMLButtonElement>('button.send')?.disabled).toBe(false);
 
       // Un autre choix efface l'avertissement.
       const small = new File(['x'], 'clip.mkv', { type: 'video/x-matroska' });

@@ -77,8 +77,11 @@ header a { color: white; }
 /* Liens du menu : zone de clic d'au moins 44 px de haut, confortable au doigt. */
 header nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.25rem; }
 
-main { max-width: 1050px; margin: 2rem auto; padding: 0 1rem; }
-.hero { margin-bottom: 1rem; padding: 2rem; color: white; background: linear-gradient(120deg, #123d32, #276c57); border-radius: 20px; }
+/* Contenu sous l'en-tête : occupe le reste de la fenêtre et défile seul si besoin (voir app.css). */
+main { flex: 1; width: 100%; max-width: 1600px; margin: 0 auto; padding: 1rem; }
+@media (min-width: 1000px) { main { min-height: 0; overflow: auto; } }
+/* Lu par les lecteurs d'écran, invisible à l'écran. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .eyebrow { letter-spacing: 0.15em; font-size: 0.75rem; }
 .grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; }
 .card { padding: 1.3rem; color: var(--text); background: var(--card-bg); border-radius: 16px; box-shadow: 0 8px 25px var(--card-shadow); }
@@ -106,13 +109,13 @@ audio { width: 100%; }
   .grid .card { margin-bottom: 1rem; }
 }
 
-/* Téléphones : en-tête compact, titres et marges réduits. */
+/* Téléphones : en-tête compact sur une ou deux lignes, titres et marges réduits. */
 @media (max-width: 600px) {
-  header { flex-direction: column; align-items: flex-start; gap: 0.25rem; padding: 0.75rem 1rem; }
-  header small { display: block; }
-  main { margin: 1rem auto; }
+  header { gap: 0.5rem; padding: 0.25rem 0.75rem; }
+  header nav { flex-wrap: nowrap; align-items: center; gap: 0.25rem; }
+  header small { display: none; }
+  main { padding: 0.6rem; }
   h1 { font-size: 1.6rem; }
-  h2 { font-size: 1.2rem; }
-  .hero { padding: 1.25rem; border-radius: 16px; }
-  .card { padding: 1rem; }
+  h2 { font-size: 1.15rem; }
+  .card { padding: 0.9rem; }
 }

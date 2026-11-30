@@ -6,7 +6,7 @@
   <nav [attr.aria-label]="t('app.nav')">
     <a routerLink="/">{{ t('app.home') }}</a>
     @if (session(); as current) {
-    <a [routerLink]="['/rooms', current.code]">{{ t('app.room', { code: current.code }) }}</a>
+    <a class="room-link" [routerLink]="['/rooms', current.code]">{{ t('app.room', { code: current.code }) }}</a>
     }
     <span class="language" role="group" [attr.aria-label]="t('app.language')">
       <button type="button" [attr.aria-pressed]="language() === 'fr'" (click)="i18n.use('fr')" lang="fr">FR</button>

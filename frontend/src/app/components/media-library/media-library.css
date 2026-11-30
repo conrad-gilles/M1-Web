@@ -1,17 +1,78 @@
 :host { display: block; }
 
-.grid {
+/* Deux panneaux côte à côte : ajouter un média (onglets) et médias du salon.
+   Ordinateur : ils remplissent leur case du tableau de bord et défilent seuls. */
+.library {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.5rem;
-  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 1000px) {
+  :host { height: 100%; }
+
+  .library {
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .add-panel,
+  .list-panel {
+    min-height: 0;
+    overflow: auto;
+  }
+
+  /* Les onglets restent en haut du panneau quand son contenu défile. */
+  .tabs {
+    position: sticky;
+    top: -0.75rem;
+    z-index: 1;
+  }
 }
 
 .card {
   border: 1px solid var(--border);
   border-radius: 0.75rem;
-  padding: 1rem 1.25rem;
+  padding: 0.75rem 1rem;
 }
+
+.card h2 {
+  margin: 0.25rem 0 0;
+  font-size: 1.1rem;
+}
+
+.card h3 { margin: 1rem 0 0; font-size: 1rem; }
+
+/* Onglets : une seule façon d'ajouter un média affichée à la fois. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: -0.75rem -1rem 0.5rem;
+  padding: 0.6rem 1rem;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs button {
+  flex: 1 1 auto;
+  padding: 0.5rem 0.8rem;
+  color: var(--text);
+  background: var(--soft-bg);
+}
+
+.tabs button[aria-selected='true'] {
+  color: white;
+  background: var(--accent);
+}
+
+/* La liste garde sa pagination visible en bas du panneau. */
+.list-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.list-panel .media-list { flex: 1 1 auto; }
 
 .row {
   display: flex;
@@ -120,10 +181,20 @@ progress {
   color: var(--text);
 }
 
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
+/* Contenu d'un onglet (fichier local, partage direct) : pas de seconde carte. */
+.pane h2 {
+  margin: 0.25rem 0 0;
+  font-size: 1.1rem;
+}
+
+.pane h3 { margin: 1rem 0 0; font-size: 1rem; }
+
+/* Téléphones : onglets et boutons assez grands pour le doigt. */
+@media (max-width: 600px) {
+  .tabs button,
+  .card button {
+    min-height: 2.75rem;
+  }
 }
 
 .hint {

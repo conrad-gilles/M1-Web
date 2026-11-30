@@ -1,8 +1,44 @@
 :host { display: block; }
 
-.card { margin-bottom: 1rem; }
+/* Dans le tableau de bord (ordinateur), le lecteur remplit sa case : la vidéo
+   prend toute la hauteur restante, en gardant ses proportions. */
+@media (min-width: 1000px) {
+  :host { height: 100%; }
+
+  .player {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: auto;
+  }
+
+  .stage {
+    flex: 1 1 auto;
+    min-height: 8rem;
+  }
+
+  .stage video {
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+  }
+}
+
+.player { padding: 0.75rem 1rem; }
+
+/* En-tête : titre, média en cours et état sur une ligne. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.head h2 { margin: 0; font-size: 1.1rem; }
 
 .status {
+  margin-left: auto;
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
   font-size: 0.8rem;
@@ -15,16 +51,21 @@
   background: var(--error-bg);
 }
 
-.now-playing { margin: 0.5rem 0; }
+.now-playing {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 video {
   display: block;
   width: 100%;
-  max-height: 60vh;
+  max-height: 45vh;
   background: #000;
   border-radius: 0.5rem;
 }
-
 /* Cadre de la vidéo : c'est lui qui passe en plein écran, avec la discussion. */
 .stage { position: relative; }
 
@@ -98,31 +139,38 @@ video {
   font-size: 1rem;
 }
 
-.timeline,
+/* Commandes, position et réglages locaux sur une rangée (qui passe à la ligne
+   si la place manque). */
 .controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
-  margin-top: 0.75rem;
+  gap: 0.5rem 0.6rem;
+  margin-top: 0.6rem;
 }
 
-.timeline input { flex: 1; }
+.timeline {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.timeline input { flex: 1; min-width: 0; }
 
 .timeline span {
-  min-width: 3.2rem;
+  min-width: 2.8rem;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
-.controls { flex-wrap: wrap; }
-
-.controls .main { min-width: 8rem; }
+.controls .main { min-width: 7rem; }
 
 .local {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-left: auto;
 }
 
 .local button {
@@ -130,26 +178,26 @@ video {
   background: var(--soft-bg);
 }
 
-.local input { width: 6rem; }
+.local input { width: 5.5rem; }
 
-/* Téléphones : boutons de lecture sur toute la largeur, réglages locaux dessous. */
+/* Téléphones : boutons de lecture sur toute la largeur, position puis réglages dessous. */
 @media (max-width: 480px) {
   .controls > button { flex: 1; padding: 0.7rem 0.4rem; white-space: nowrap; }
 
   .controls .main { min-width: 0; flex: 2; }
 
+  .timeline { flex-basis: 100%; }
+
   .local {
     width: 100%;
-    margin-left: 0;
   }
 
   .local input { flex: 1; width: auto; }
 
-  .timeline { gap: 0.4rem; }
-
   .timeline span { min-width: 2.6rem; font-size: 0.85rem; }
-}
 
+  video { max-height: 40vh; }
+}
 .message {
   margin: 0.75rem 0 0;
   padding: 0.5rem 0.75rem;

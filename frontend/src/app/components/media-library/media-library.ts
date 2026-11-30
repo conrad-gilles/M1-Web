@@ -425,6 +425,14 @@ export class MediaLibraryComponent {
     });
   }
 
+  // --- Onglets « ajouter un média » ------------------------------------------------
+  readonly tabs = [
+    { id: 'upload', label: 'library.tabUpload' },
+    { id: 'local', label: 'library.tabLocal' },
+    { id: 'p2p', label: 'library.tabP2p' },
+  ] as const;
+  readonly tab = signal<(typeof this.tabs)[number]['id']>('upload');
+
   /** Un média local vient d'être ajouté : il apparaît en tête de la première page. */
   onLocalDeclared(): void {
     this.page.set(1);

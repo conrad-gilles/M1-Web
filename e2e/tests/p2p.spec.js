@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { createRoom, gap, joinRoom, newPerson, player, playButton, seekTo } from "./helpers.js";
+import { createRoom, gap, joinRoom, newPerson, openTab, player, playButton, seekTo } from "./helpers.js";
 
 /*
  * Partage direct (P2P) : Alex garde le fichier sur son appareil, Sam le reçoit
@@ -13,6 +13,7 @@ const CLIP = path.resolve(import.meta.dirname, "../fixtures/clip.mp4");
 const p2pCard = (page) => page.locator("app-p2p-share");
 
 async function shareLive(page, title) {
+  await openTab(page, "En direct (P2P)");
   const card = p2pCard(page);
   await card.getByRole("textbox", { name: "Titre" }).fill(title);
   await card.locator('input[type="file"]').setInputFiles(CLIP);

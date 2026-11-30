@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { createRoom, gap, joinRoom, newPerson, player, uploadCard } from "./helpers.js";
+import { createRoom, gap, joinRoom, newPerson, openTab, player, uploadCard } from "./helpers.js";
 
 /*
  * Dossiers : synchroniser un dossier local (rien n'est envoyé) et envoyer un
@@ -17,6 +17,7 @@ const folderInput = (card) => card.locator("input[webkitdirectory]");
 
 /** Choisit un dossier dans la carte « Synchroniser un fichier local » et attend le résultat. */
 async function syncFolder(page, folder) {
+  await openTab(page, "Fichier local");
   await folderInput(localCard(page)).setInputFiles(folder);
   await expect(localCard(page).getByText(/Dossier « Ma série » : \d+ fichier/)).toBeVisible();
   return (await localCard(page).textContent()).replace(/\s+/g, " ");

@@ -25,9 +25,11 @@ test("un navigateur anglais voit l'application en anglais, de l'accueil au salon
   await create.getByRole("button", { name: "Create a room" }).click();
   await page.waitForURL(/\/rooms\/[A-Z2-9]{6}$/);
 
-  for (const heading of ["Room player", "Add a media", "Sync a local file", "Room media"]) {
+  for (const heading of ["Room player", "Add a media", "Room media"]) {
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
   }
+  await page.getByRole("tab", { name: "Local file" }).click();
+  await expect(page.getByRole("heading", { name: "Sync a local file" })).toBeVisible();
   await expect(page.getByText("Pick a media below: it will play for the whole room.")).toBeVisible();
 });
 

@@ -147,6 +147,10 @@ export const FR = {
 
   // --- Bibliothèque -----------------------------------------------------------
   'library.title': 'Médias du salon',
+  'library.addTabs': 'Ajouter un média',
+  'library.tabUpload': 'Envoyer',
+  'library.tabLocal': 'Fichier local',
+  'library.tabP2p': 'En direct (P2P)',
   'library.refresh': 'Actualiser',
   'library.loading': 'Chargement…',
   'library.loadFailed': 'Impossible de charger la bibliothèque.',
@@ -371,6 +375,10 @@ export const EN: Record<TranslationKey, string> = {
     'This file lasts {actual}, the room’s one {expected}. Choose a copy of the same media (the name can differ, the duration must be the same).',
 
   'library.title': 'Room media',
+  'library.addTabs': 'Add a media',
+  'library.tabUpload': 'Upload',
+  'library.tabLocal': 'Local file',
+  'library.tabP2p': 'Live (P2P)',
   'library.refresh': 'Refresh',
   'library.loading': 'Loading…',
   'library.loadFailed': 'Could not load the library.',

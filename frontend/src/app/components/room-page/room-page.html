@@ -1,23 +1,21 @@
-<section>
-  <div class="hero">
-    <p class="eyebrow">{{ t('room.eyebrow') }}</p>
+<!-- Tableau de bord du salon : tout tient sur un écran d'ordinateur (chaque
+     panneau défile seul si besoin) ; sur téléphone, les panneaux s'empilent. -->
+<header class="card room-bar">
+  <div class="room-id">
+    <span class="eyebrow">{{ t('room.eyebrow') }}</span>
     <h1 class="code" [attr.aria-label]="t('room.codeLabel')">{{ code() }}</h1>
-    <p>{{ t('room.share') }}</p>
-    <div class="actions">
-      <button type="button" (click)="copyLink()">{{ t('room.copyLink') }}</button>
-      <button type="button" (click)="leave()" [disabled]="busy()">{{ t('room.leave') }}</button>
-      @if (isHost()) {
-        <button type="button" (click)="changeCode()" [disabled]="busy()">{{ t('room.changeCode') }}</button>
-        <button type="button" class="danger" (click)="closeRoom()" [disabled]="busy()">{{ t('room.close') }}</button>
-      }
-    </div>
   </div>
 
-  @if (loadError()) {
-    <p class="message error" role="alert">{{ server(loadError()) }}</p>
-  }
+  <div class="actions">
+    <button type="button" [attr.title]="t('room.share')" (click)="copyLink()">{{ t('room.copyLink') }}</button>
+    <button type="button" (click)="leave()" [disabled]="busy()">{{ t('room.leave') }}</button>
+    @if (isHost()) {
+      <button type="button" (click)="changeCode()" [disabled]="busy()">{{ t('room.changeCode') }}</button>
+      <button type="button" class="danger" (click)="closeRoom()" [disabled]="busy()">{{ t('room.close') }}</button>
+    }
+  </div>
 
-  <article class="card participants">
+  <div class="participants">
     <h2>{{ online() ? t('room.participantsOnline') : t('room.participants') }} ({{ participants().length }})</h2>
     <ul>
       @for (participant of participants(); track participant.id) {
@@ -29,14 +27,15 @@
         </li>
       }
     </ul>
-  </article>
+  </div>
+</header>
 
-  <app-chat />
+@if (loadError()) {
+  <p class="message error load-error" role="alert">{{ server(loadError()) }}</p>
+}
 
-  <app-sync-player (mediaChange)="current.set($event)" />
+<app-sync-player class="area-player" (mediaChange)="current.set($event)" />
 
-  <app-media-library
-    [activeMediaId]="current()?.id ?? null"
-    (selected)="play($event)"
-  />
-</section>
+<app-chat class="area-chat" />
+
+<app-media-library class="area-library" [activeMediaId]="current()?.id ?? null" (selected)="play($event)" />
