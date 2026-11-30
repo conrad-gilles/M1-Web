@@ -48,7 +48,7 @@ test("en plein écran : la discussion est à côté de la vidéo, on peut y écr
   await page.locator(".media-actions button", { hasText: "▶" }).first().click();
   await page.waitForFunction(() => (document.querySelector("app-sync-player video")?.readyState ?? 0) >= 1);
 
-  await page.getByRole("button", { name: "Plein écran" }).click();
+  await page.locator("app-sync-player media-fullscreen-button").click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className)).toContain("stage");
 
   // La discussion est dans le cadre en plein écran : Alex lit et répond sans en sortir.

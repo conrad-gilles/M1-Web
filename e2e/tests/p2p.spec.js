@@ -66,7 +66,7 @@ test("qualité adaptée : Sam voit ce que joue le lecteur d'Alex et pilote tout 
   // Déplacement demandé par Sam : le lecteur d'Alex (la source) s'y place.
   await seekTo(sam, 5);
   await expect.poll(async () => (await player(page)).time).toBeGreaterThan(4.9);
-  await expect(sam.locator("app-sync-player .timeline span").first()).toHaveText("0:05");
+  await expect(sam.locator("app-sync-player media-time-display")).toHaveAttribute("mediacurrenttime", /^5(\.|$)/);
 
   // Retour en qualité originale : le fichier, à la position du salon.
   await sam.getByRole("button", { name: "Originale" }).click();

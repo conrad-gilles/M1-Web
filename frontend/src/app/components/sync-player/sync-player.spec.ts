@@ -65,6 +65,13 @@ describe('SyncPlayerComponent', () => {
   let version: number;
 
   const host = () => fixture.nativeElement as HTMLElement;
+  /** Comme une commande Media Chrome : elle ne touche pas au lecteur, elle émet une demande. */
+  const mediaRequest = (selector: string, type: string, detail?: number) => {
+    host()
+      .querySelector(selector)!
+      .dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail }));
+    fixture.detectChanges();
+  };
   const commands = () => socket.sent('playback:command').map((args) => args[0]);
   const bufferEvents = () =>
     socket.emitted.map((message) => message.event).filter((event) => event.startsWith('buffer:'));
@@ -190,21 +197,36 @@ describe('SyncPlayerComponent', () => {
     const typed = () => commands() as { type: string; position?: number }[];
     const sent = (type: string) => typed().filter((command) => command.type === type);
 
-    it('le cadre prend les proportions de la vidéo (pas de bandes noires)', () => {
+    it('le cadre garde sa taille quelles que soient les proportions de la vidéo', () => {
       receive(playback());
       http.expectOne('/api/media/m1/url').flush({ url: '/u', expiresAt: '', media: media('m1', 'video') });
       fixture.detectChanges();
-      const stage = host().querySelector<HTMLElement>('.stage')!;
-      expect(stage.style.getPropertyValue('--video-ratio')).toBe(String(16 / 9)); // avant le chargement
-
       stubElement();
       Object.defineProperty(element, 'videoWidth', { configurable: true, value: 1920 });
       Object.defineProperty(element, 'videoHeight', { configurable: true, value: 800 });
       element.dispatchEvent(new Event('loadedmetadata'));
       fixture.detectChanges();
 
-      expect(component.videoRatio()).toBe(2.4);
-      expect(stage.style.getPropertyValue('--video-ratio')).toBe('2.4');
+      const stage = host().querySelector<HTMLElement>('.stage')!;
+      expect(stage.classList.contains('video')).toBe(true); // cadre 16:9 (voir sync-player.css)
+      expect(stage.getAttribute('style') ?? '').not.toContain('ratio');
+    });
+
+    it('commandes Media Chrome : elles affichent l’état du salon (position, durée, pause, volume)', () => {
+      loadMedia(playback({ paused: true, position: 30 }), { currentTime: 30 }, media('m1', 'video'));
+      const attr = (selector: string, name: string) => host().querySelector(selector)?.getAttribute(name);
+
+      expect(attr('media-time-range', 'mediacurrenttime')).toBe('30');
+      expect(attr('media-time-range', 'mediaduration')).toBe('200');
+      expect(attr('media-play-button', 'mediapaused')).toBe('');
+      expect(attr('media-seek-forward-button', 'seekoffset')).toBe('10');
+      expect(attr('media-seek-backward-button', 'mediacurrenttime')).toBe('30');
+      expect(attr('media-time-display', 'mediaduration')).toBe('200');
+      expect(attr('media-mute-button', 'mediavolumelevel')).toBe('high');
+      expect(attr('media-fullscreen-button', 'mediaisfullscreen')).toBeNull();
+
+      receive(playback({ paused: false, position: 30, updatedAt: NOW }));
+      expect(attr('media-play-button', 'mediapaused')).toBeNull();
     });
 
     it('un seul jeu de contrôles, le nôtre : pas de contrôles natifs, pour la vidéo comme pour l’audio', () => {
@@ -339,7 +361,7 @@ describe('SyncPlayerComponent', () => {
       fixture.detectChanges();
 
       expect(component.volume()).toBe(0.3);
-      expect(host().textContent).toContain('Son coupé');
+      expect(host().querySelector('media-mute-button')?.getAttribute('mediavolumelevel')).toBe('off');
       expect(commands()).toEqual([]);
     });
   });
@@ -374,7 +396,7 @@ describe('SyncPlayerComponent', () => {
       const request = vi.fn(() => Promise.resolve());
       stage().requestFullscreen = request;
 
-      host().querySelector<HTMLButtonElement>('.local button:last-child')!.click();
+      mediaRequest('media-fullscreen-button', 'mediaenterfullscreenrequest');
 
       expect(request).toHaveBeenCalled();
     });
@@ -407,14 +429,13 @@ describe('SyncPlayerComponent', () => {
       expect(stage().querySelector('app-chat')).toBeNull();
     });
 
-    it('le bouton du plein écran devient « Quitter le plein écran » et en sort', () => {
+    it('le bouton du plein écran indique le plein écran et en sort', () => {
       const exit = vi.fn(() => Promise.resolve());
       document.exitFullscreen = exit;
       enterFullscreen();
 
-      const button = host().querySelector<HTMLButtonElement>('.local button:last-child')!;
-      expect(button.textContent?.trim()).toBe('Quitter le plein écran');
-      button.click();
+      expect(host().querySelector('media-fullscreen-button')?.getAttribute('mediaisfullscreen')).toBe('');
+      mediaRequest('media-fullscreen-button', 'mediaexitfullscreenrequest');
 
       expect(exit).toHaveBeenCalled();
     });
@@ -989,7 +1010,7 @@ describe('SyncPlayerComponent', () => {
       element.dispatchEvent(new Event('loadedmetadata'));
       fixture.detectChanges();
       expect(fake.currentTime).toBe(42);
-      expect(Array.from(host().querySelectorAll('button')).some((b) => b.textContent?.includes('Plein écran'))).toBe(true);
+      expect(host().querySelector('media-fullscreen-button')).not.toBeNull();
     });
 
     it('une copie déjà choisie pendant la session est reprise sans redemander', () => {
@@ -1308,7 +1329,7 @@ describe('SyncPlayerComponent', () => {
     it('le bouton Lecture envoie une commande et ne touche pas au lecteur', () => {
       loadMedia(playback({ paused: true }));
 
-      host().querySelector<HTMLButtonElement>('.controls .main')?.click();
+      mediaRequest('.controls .main', 'mediaplayrequest');
 
       expect(commands()).toEqual([{ type: 'play' }]);
       expect(play).not.toHaveBeenCalled();
@@ -1318,7 +1339,7 @@ describe('SyncPlayerComponent', () => {
     it('le bouton Pause envoie une commande pendant la lecture', () => {
       loadMedia(playback({ paused: false }));
 
-      host().querySelector<HTMLButtonElement>('.controls .main')?.click();
+      mediaRequest('.controls .main', 'mediapauserequest');
 
       expect(commands()).toEqual([{ type: 'pause' }]);
     });
@@ -1336,21 +1357,30 @@ describe('SyncPlayerComponent', () => {
       expect(commands()).toEqual([]);
     });
 
-    it('déplacer le curseur n’envoie le saut qu’au relâchement', () => {
+    it('glisser la barre de temps n’envoie que la dernière position au salon', () => {
       loadMedia(playback({ paused: false }));
-      const slider = host().querySelector<HTMLInputElement>('.timeline input') as HTMLInputElement;
 
-      slider.value = '80';
-      slider.dispatchEvent(new Event('input'));
-      slider.value = '120';
-      slider.dispatchEvent(new Event('input'));
+      mediaRequest('media-time-range', 'mediaseekrequest', 80);
+      mediaRequest('media-time-range', 'mediaseekrequest', 120);
       expect(commands()).toEqual([]);
-      expect(component.shownPosition()).toBe(120);
+      expect(component.shownPosition()).toBe(120); // la barre montre déjà la position choisie
 
-      slider.dispatchEvent(new Event('change'));
+      advance(250);
 
       expect(commands()).toEqual([{ type: 'seek', position: 120 }]);
       expect(fake.currentTime).toBe(0); // le lecteur bougera avec l'état du serveur
+    });
+
+    it('boutons −10 s / +10 s : le saut part aussitôt pour tout le salon', () => {
+      loadMedia(playback({ paused: true, position: 30 }), { currentTime: 30 });
+
+      mediaRequest('media-seek-forward-button', 'mediaseekrequest', 40);
+      mediaRequest('media-seek-backward-button', 'mediaseekrequest', 20);
+
+      expect(commands()).toEqual([
+        { type: 'seek', position: 40 },
+        { type: 'seek', position: 20 },
+      ]);
     });
 
     it('±10 s part de la position attendue et reste dans le média', () => {
@@ -1390,13 +1420,15 @@ describe('SyncPlayerComponent', () => {
     it('le volume et le son coupé restent locaux', () => {
       loadMedia(playback({ paused: false }));
 
-      component.toggleMute();
-      const volume = host().querySelector<HTMLInputElement>('.local input') as HTMLInputElement;
-      volume.value = '0.4';
-      volume.dispatchEvent(new Event('input'));
-
+      mediaRequest('media-mute-button', 'mediamuterequest');
       expect(fake.muted).toBe(true);
+      mediaRequest('media-mute-button', 'mediaunmuterequest');
+      expect(fake.muted).toBe(false);
+
+      mediaRequest('media-volume-range', 'mediavolumerequest', 0.4);
       expect(fake.volume).toBe(0.4);
+      expect(host().querySelector('media-volume-range')?.getAttribute('mediavolume')).toBe('0.4');
+      expect(host().querySelector('media-mute-button')?.getAttribute('mediavolumelevel')).toBe('low');
       expect(socket.emitted.filter((message) => message.event !== 'clock:ping')).toEqual([]);
     });
   });
@@ -1687,7 +1719,7 @@ describe('SyncPlayerComponent', () => {
     });
 
     it('les flèches marchent aussi après un clic sur un bouton du lecteur', () => {
-      key(host().querySelector('.controls button')!, 'ArrowRight');
+      key(host().querySelector('media-seek-forward-button')!, 'ArrowRight');
 
       expect(typed()).toEqual([{ type: 'seek', position: 35 }]);
     });
@@ -1710,9 +1742,11 @@ describe('SyncPlayerComponent', () => {
     });
 
     it('pendant une saisie (curseur, discussion) ou espace sur un bouton, les touches ne pilotent pas le lecteur', () => {
-      const event = key(host().querySelector('.timeline input')!, ' ');
-      key(host().querySelector('.timeline input')!, 'ArrowRight');
-      key(host().querySelector('.controls button')!, ' ');
+      // Le curseur de Media Chrome gère lui-même les flèches ; ses boutons, l'espace.
+      const event = key(host().querySelector('media-time-range')!, ' ');
+      key(host().querySelector('media-time-range')!, 'ArrowRight');
+      key(host().querySelector('media-volume-range')!, 'ArrowUp');
+      key(host().querySelector('media-play-button')!, ' ');
       const textarea = document.createElement('textarea');
       document.body.appendChild(textarea);
       key(textarea, 'ArrowLeft');
@@ -1822,6 +1856,9 @@ describe('SyncPlayerComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('.status')?.textContent).toContain('Reconnexion au salon');
-    expect(host().querySelector<HTMLButtonElement>('.controls .main')?.disabled).toBe(true);
+    expect(host().querySelector('.controls .main')?.hasAttribute('disabled')).toBe(true);
+    // Une demande malgré tout (clavier sur le composant) : rien n'est envoyé.
+    mediaRequest('.controls .main', 'mediapauserequest');
+    expect(commands()).toEqual([]);
   });
 });

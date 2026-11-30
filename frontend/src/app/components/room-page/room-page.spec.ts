@@ -1,3 +1,4 @@
+import { HeaderSlotService } from '../../shared/layout/header-slot.service';
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -124,6 +125,21 @@ describe('RoomPageComponent', () => {
     expect(names[0]).toContain('vous');
     expect(names[1]).toBe('Sam');
     expect(component.shareUrl()).toBe(`${location.origin}/rooms/K7P2QX`);
+  });
+
+  it('avec l’en-tête de l’application : la barre du salon y va, et en revient en quittant la page', () => {
+    const slot = TestBed.inject(HeaderSlotService);
+    slot.hasOutlet.set(true);
+    create();
+
+    // Plus dans la page : c'est l'en-tête qui l'affiche.
+    expect(element().querySelector('.room-bar')).toBeNull();
+    expect(slot.content()).not.toBeNull();
+    expect(element().classList.contains('bar-in-header')).toBe(true);
+
+    fixture.destroy();
+    expect(slot.content()).toBeNull(); // l'en-tête retrouve le nom du site
+    slot.hasOutlet.set(false);
   });
 
   it("affiche le message du serveur quand le salon ne peut pas être chargé", () => {

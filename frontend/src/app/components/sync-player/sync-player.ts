@@ -1,5 +1,6 @@
 import { firstValueFrom } from 'rxjs';
 import {
+  CUSTOM_ELEMENTS_SCHEMA,
   Component,
   ElementRef,
   OnDestroy,
@@ -68,6 +69,8 @@ const PAUSED_TOLERANCE = 0.05;
 const HAVE_METADATA = 1;
 /** HTMLMediaElement.HAVE_FUTURE_DATA : assez de données pour continuer à lire. */
 const HAVE_FUTURE_DATA = 3;
+/** Barre de temps glissée : position envoyée au salon après ce délai sans mouvement. */
+const SCRUB_SETTLE_MS = 250;
 /** Boutons ±10 s, et touches J / L. */
 const SKIP_SECONDS = 10;
 /** Flèches gauche / droite. */
@@ -133,6 +136,8 @@ export function mediaErrorMessage(status: number): TranslationKey {
 @Component({
   selector: 'app-sync-player',
   imports: [ChatComponent],
+  // Commandes Media Chrome (<media-play-button>…), enregistrées dans main.ts.
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './sync-player.html',
   styleUrl: './sync-player.css',
 })
@@ -168,6 +173,12 @@ export class SyncPlayerComponent implements OnDestroy {
   readonly scrubPosition = signal<number | null>(null);
   readonly volume = signal(1);
   readonly muted = signal(false);
+  /** Icône du bouton son (Media Chrome) : off, low, medium ou high. */
+  readonly volumeLevel = computed(() => {
+    const volume = this.volume();
+    if (this.muted() || volume === 0) return 'off';
+    return volume < 0.5 ? 'low' : volume < 0.75 ? 'medium' : 'high';
+  });
 
   // --- Média local : chaque participant choisit sa propre copie ---------------
   /** Nature du fichier local choisi (une copie vidéo d'un média audio reste une vidéo). */
@@ -193,8 +204,6 @@ export class SyncPlayerComponent implements OnDestroy {
     const media = this.media();
     return media?.source === 'p2p' && media.owner?.id !== this.session()?.participant.id;
   });
-  /** Proportions de la vidéo (largeur ÷ hauteur) : le cadre les prend, sans bandes noires. */
-  readonly videoRatio = signal(16 / 9);
   /** Pendant un blocage d'un partage direct : débit reçu et débit de la vidéo (Mbit/s). */
   readonly p2pSpeed = signal<{ received: number; needed: number } | null>(null);
   /** Média local (ou partage à rechoisir) pour lequel ce participant n'a pas encore choisi de fichier. */
@@ -259,6 +268,7 @@ export class SyncPlayerComponent implements OnDestroy {
   /** Vrai pendant un rattrapage par la vitesse (voir driftCorrection). */
   private correcting = false;
   private lastCorrectionAt = 0;
+  private scrubTimer?: ReturnType<typeof setTimeout>;
   private stalledSince: number | null = null;
   private bufferingReported = false;
   /** Avance demandée avant de repartir après un blocage (secondes). */
@@ -344,6 +354,7 @@ export class SyncPlayerComponent implements OnDestroy {
     clearTimeout(this.nativeTimer);
     clearTimeout(this.idleTimer);
     clearTimeout(this.clickTimer);
+    clearTimeout(this.scrubTimer);
     this.toastTimers.forEach(clearTimeout);
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
     document.removeEventListener('dblclick', this.onDocumentDoubleClick, true);
@@ -594,14 +605,48 @@ export class SyncPlayerComponent implements OnDestroy {
     this.seekTo(expectedPosition(state, this.sync.serverNow()) + seconds);
   }
 
-  onScrub(event: Event): void {
-    this.scrubPosition.set(Number((event.target as HTMLInputElement).value));
+  // --- Demandes des commandes Media Chrome -------------------------------------
+  // Les composants ne touchent jamais au <video> : chaque demande devient une
+  // commande pour tout le salon (lecture, pause, déplacement) ou un réglage
+  // local (volume, plein écran).
+
+  onPlayRequest(): void {
+    if (this.online() && this.paused()) this.command({ type: 'play' });
   }
 
-  /** Le curseur est relâché : c'est seulement là qu'on déplace tout le salon. */
-  onScrubEnd(event: Event): void {
-    this.scrubPosition.set(null);
-    this.seekTo(Number((event.target as HTMLInputElement).value));
+  onPauseRequest(): void {
+    if (this.online() && !this.paused()) this.command({ type: 'pause' });
+  }
+
+  /**
+   * Déplacement demandé : ±10 s aussitôt ; la barre de temps envoie une
+   * demande à chaque mouvement pendant qu'on la fait glisser, on n'envoie donc
+   * au salon que la dernière position (la barre la montre déjà).
+   */
+  onSeekRequest(event: Event): void {
+    const position = Number((event as CustomEvent<number>).detail);
+    if (!this.online() || !Number.isFinite(position)) return;
+    clearTimeout(this.scrubTimer);
+    if ((event.target as Element | null)?.tagName !== 'MEDIA-TIME-RANGE') return this.seekTo(position);
+    this.scrubPosition.set(this.clamp(position));
+    this.scrubTimer = setTimeout(() => {
+      this.scrubPosition.set(null);
+      this.seekTo(position);
+    }, SCRUB_SETTLE_MS);
+  }
+
+  onVolumeRequest(event: Event): void {
+    const volume = Number((event as CustomEvent<number>).detail);
+    if (!Number.isFinite(volume)) return;
+    this.volume.set(Math.min(1, Math.max(0, volume)));
+    if (volume > 0) this.muted.set(false);
+    this.applyVolume();
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted.set(muted);
+    if (!muted && this.volume() === 0) this.volume.set(0.5);
+    this.applyVolume();
   }
 
   private seekTo(position: number): void {
@@ -616,11 +661,6 @@ export class SyncPlayerComponent implements OnDestroy {
   }
 
   // --- Réglages locaux, propres à chaque participant ------------------------
-
-  setVolume(event: Event): void {
-    this.volume.set(Number((event.target as HTMLInputElement).value));
-    this.applyVolume();
-  }
 
   toggleMute(): void {
     this.muted.update((muted) => !muted);
@@ -667,8 +707,17 @@ export class SyncPlayerComponent implements OnDestroy {
   onKey(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !this.media()) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
-    if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
-    if ((event.key === ' ' || event.key === 'Enter') && target?.closest('button, a')) return;
+    // Champs de saisie et curseurs (dont ceux de Media Chrome, qui gèrent déjà les flèches).
+    if (
+      target?.closest(
+        'input, textarea, select, [contenteditable]:not([contenteditable="false"]), media-time-range, media-volume-range',
+      )
+    ) {
+      return;
+    }
+    // Sur un bouton (le nôtre ou un de Media Chrome), espace et Entrée le cliquent déjà.
+    const onButton = target?.closest('button, a, [role="button"]') || target?.tagName.startsWith('MEDIA-');
+    if ((event.key === ' ' || event.key === 'Enter') && onButton) return;
     const actions: Record<string, () => void> = {
       ' ': () => this.togglePlay(),
       k: () => this.togglePlay(),
@@ -906,7 +955,6 @@ export class SyncPlayerComponent implements OnDestroy {
     if (!element) return;
     // Une diffusion n'a pas de durée (direct) : on garde celle du média.
     if (!this.liveStream()) this.duration.set(Number.isFinite(element.duration) ? element.duration : 0);
-    this.onResize();
     this.applyVolume();
     this.apply();
   }
@@ -914,14 +962,6 @@ export class SyncPlayerComponent implements OnDestroy {
   onTimeUpdate(): void {
     const element = this.player()?.nativeElement;
     if (element && !this.liveStream()) this.position.set(element.currentTime);
-  }
-
-  /** Taille de l'image connue ou changée (la diffusion adapte sa résolution) : proportions du cadre. */
-  onResize(): void {
-    const element = this.player()?.nativeElement;
-    if (element instanceof HTMLVideoElement && element.videoWidth > 0 && element.videoHeight > 0) {
-      this.videoRatio.set(element.videoWidth / element.videoHeight);
-    }
   }
 
   /** Fin du média : le salon passe en pause (le serveur ignore les doublons). */

@@ -1,12 +1,19 @@
-<header>
-  <div>
-    <b>Sharing Platform </b>
-    <small>{{ t('app.tagline') }}</small>
-  </div>
+<header [class.room]="slot.content()">
+  @if (slot.content(); as content) {
+    <!-- Dans un salon : code, actions et participants (on sait déjà sur quel site on est). -->
+    <div class="slot"><ng-container *ngTemplateOutlet="content" /></div>
+  } @else {
+    <div>
+      <b>Sharing Platform </b>
+      <small>{{ t('app.tagline') }}</small>
+    </div>
+  }
   <nav [attr.aria-label]="t('app.nav')">
     <a routerLink="/">{{ t('app.home') }}</a>
     @if (session(); as current) {
-    <a class="room-link" [routerLink]="['/rooms', current.code]">{{ t('app.room', { code: current.code }) }}</a>
+      @if (!slot.content()) {
+        <a class="room-link" [routerLink]="['/rooms', current.code]">{{ t('app.room', { code: current.code }) }}</a>
+      }
     }
     <span class="language" role="group" [attr.aria-label]="t('app.language')">
       <button type="button" [attr.aria-pressed]="language() === 'fr'" (click)="i18n.use('fr')" lang="fr">FR</button>

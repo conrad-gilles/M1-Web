@@ -38,7 +38,9 @@ for (const width of [320, 375]) {
 
       await expectNoOverflow(page);
       // Les boutons du lecteur restent assez grands pour le doigt (44 px).
-      for (const button of await page.locator("app-sync-player .controls > button").all()) {
+      const buttons = await page.locator("app-sync-player .controls .bar > :is(media-play-button, media-seek-backward-button, media-seek-forward-button, media-mute-button)").all();
+      expect(buttons).toHaveLength(4);
+      for (const button of buttons) {
         expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
       }
     });

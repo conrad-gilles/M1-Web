@@ -117,7 +117,7 @@ test("flèches haut / bas : volume de chacun, sans toucher celui des autres", as
 test("en plein écran : les contrôles restent là et pilotent le salon", async ({ page, browser }) => {
   const { alex, sam } = await roomWithVideo(page, browser);
 
-  await alex.getByRole("button", { name: "Plein écran" }).click();
+  await alex.locator("app-sync-player media-fullscreen-button").click();
   await expect.poll(() => alex.evaluate(() => document.fullscreenElement?.classList.contains("stage"))).toBe(true);
 
   // Même bouton Pause, par-dessus la vidéo.
@@ -126,8 +126,9 @@ test("en plein écran : les contrôles restent là et pilotent le salon", async 
   await main.click();
   await expect.poll(async () => (await player(sam)).paused).toBe(true);
 
-  // Le bouton du plein écran en fait sortir.
-  await alex.getByRole("button", { name: "Quitter le plein écran" }).click();
+  // Le bouton du plein écran (icône « quitter ») en fait sortir.
+  await expect(alex.locator("app-sync-player media-fullscreen-button")).toHaveAttribute("mediaisfullscreen", "");
+  await alex.locator("app-sync-player media-fullscreen-button").click();
   await expect.poll(() => alex.evaluate(() => document.fullscreenElement)).toBeNull();
 });
 

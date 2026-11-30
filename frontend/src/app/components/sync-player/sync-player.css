@@ -1,12 +1,4 @@
-/* Hauteur maximale de la vidéo : la page garde de la place pour le reste. */
-:host {
-  display: block;
-  --stage-max-height: 50vh;
-}
-
-@media (max-width: 600px) {
-  :host { --stage-max-height: 40vh; }
-}
+:host { display: block; }
 
 .player { padding: 0.75rem 1rem; }
 
@@ -46,34 +38,58 @@
 video {
   display: block;
   width: 100%;
-  max-height: 45vh;
   background: var(--video-bg);
-  border-radius: 0.5rem;
   cursor: pointer; /* un clic sur l'image lance ou met en pause */
 }
 
 video:focus-visible { outline-offset: -3px; }
 
-/* Cadre du lecteur : vidéo, contrôles et (en plein écran) discussion. C'est
+/* Cadre du lecteur : vidéo, commandes et (en plein écran) discussion. C'est
    lui qui passe en plein écran, jamais la vidéo seule. */
-.stage { position: relative; }
+.stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: var(--video-bg);
+}
 
 .screen { position: relative; }
 
-/* Hors plein écran, la vidéo prend ses proportions (--video-ratio, lues à son
-   chargement) : pas de bandes noires. Trop haute, elle est réduite et centrée. */
-.stage.video video {
-  aspect-ratio: var(--video-ratio, 16 / 9);
-  width: min(100%, calc(var(--stage-max-height) * var(--video-ratio, 1.7778)));
-  height: auto;
-  max-height: none;
+/* Hors plein écran, le cadre garde toujours la même taille : 16:9 (1080p), la
+   moitié de la largeur de l'écran sur ordinateur (toute la largeur sur
+   téléphone), sans dépasser la hauteur de la fenêtre. Une vidéo d'autres
+   proportions y tient en entier, réduite (bandes noires). La largeur est
+   donnée au cadre : les commandes ont exactement la largeur de l'image. */
+.stage.video:not(.fullscreen) {
+  width: min(100%, calc((100vh - 17rem) * 16 / 9)); /* en-tête, barre du salon, titre du lecteur */
   margin-inline: auto;
+}
+
+@media (min-width: 1000px) {
+  /* Largeur du cadre : la moitié de l'écran (limitée par la hauteur de la fenêtre). */
+  :host { --frame-width: min(50vw, calc((100vh - 17rem) * 16 / 9)); }
+
+  .stage.video:not(.fullscreen) {
+    width: min(100%, var(--frame-width));
+  }
+
+  /* La carte du lecteur entoure le cadre au plus près (sa marge intérieure en plus). */
+  .player {
+    width: calc(var(--frame-width) + 2rem);
+    max-width: 100%;
+  }
+}
+
+.stage.video:not(.fullscreen) video {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  height: auto;
   object-fit: contain;
 }
 
 .stage.fullscreen {
   display: flex;
-  background: var(--video-bg);
+  border-radius: 0;
 }
 
 .stage.fullscreen .screen {
@@ -87,29 +103,75 @@ video:focus-visible { outline-offset: -3px; }
 .stage.fullscreen video {
   width: 100%;
   height: 100%;
-  aspect-ratio: auto;
-  max-height: none;
-  border-radius: 0;
+  object-fit: contain;
 }
 
-/* En plein écran, les contrôles passent par-dessus le bas de la vidéo. */
-.stage.fullscreen .controls {
+/* --- Commandes (Media Chrome) -------------------------------------------------
+   Par-dessus le bas de l'image, sur un dégradé ; couleurs reprises du thème. */
+.controls {
+  --media-primary-color: var(--overlay-fg);
+  --media-secondary-color: transparent;
+  --media-icon-color: var(--overlay-fg);
+  --media-control-background: transparent;
+  --media-control-hover-background: rgba(255, 255, 255, 0.12);
+  --media-range-track-background: rgba(255, 255, 255, 0.3);
+  --media-range-bar-color: var(--accent);
+  --media-range-thumb-background: var(--overlay-fg);
+  --media-time-range-buffered-color: rgba(255, 255, 255, 0.45);
+  --media-font-size: 0.95rem;
+  --media-button-icon-height: 1.5rem;
+  --media-control-padding: 0.6rem;
   position: absolute;
   right: 0;
   bottom: 0;
   left: 0;
-  margin: 0;
-  padding: 2.5rem 1rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  padding: 2.5rem 0.5rem 0.25rem;
   color: var(--overlay-fg);
   background: linear-gradient(transparent, var(--overlay-bg));
   transition: opacity 0.3s ease;
 }
 
-/* Lecture sans mouvement de souris depuis 3 s : contrôles et curseur cachés
+.controls .timeline {
+  width: 100%;
+  height: 1.6rem;
+}
+
+.controls .bar {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.controls .spacer { flex: 1; }
+
+.controls media-volume-range { width: 6rem; }
+
+.controls media-time-display { padding-inline: 0.5rem; }
+
+.chat-toggle {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.8rem;
+  color: var(--overlay-fg);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.chat-toggle[aria-pressed='true'] { background: rgba(255, 255, 255, 0.18); }
+
+/* Audio : pas d'image, les commandes forment une barre pleine. */
+.stage:not(.video) .controls {
+  position: static;
+  padding-top: 0.5rem;
+}
+
+/* Lecture sans mouvement de souris depuis 3 s : commandes et curseur cachés
    (ils restent visibles tant qu'on les utilise au clavier). */
-.stage.fullscreen.idle { cursor: none; }
-.stage.fullscreen.idle video { cursor: none; }
-.stage.fullscreen.idle .controls:not(:focus-within) {
+.stage.idle { cursor: none; }
+.stage.idle video { cursor: none; }
+.stage.video.idle .controls:not(:focus-within) {
   opacity: 0;
   pointer-events: none;
 }
@@ -120,7 +182,8 @@ video:focus-visible { outline-offset: -3px; }
   min-width: 0;
 }
 
-/* Téléphone en plein écran : la discussion passe par-dessus la vidéo. */
+/* Téléphone : commandes plus grandes pour le doigt ; en plein écran, la
+   discussion passe par-dessus la vidéo. */
 @media (max-width: 700px) {
   .stage app-chat {
     position: absolute;
@@ -132,8 +195,16 @@ video:focus-visible { outline-offset: -3px; }
   }
 }
 
+@media (max-width: 480px) {
+  .controls { --media-control-padding: 0.5rem; padding: 1.25rem 0.25rem 0.1rem; }
+  .controls media-volume-range { display: none; } /* le volume du téléphone suffit */
+  /* Cibles d'au moins 44 px pour le doigt. */
+  .controls .bar > :not(.spacer, media-time-display) { min-width: 2.75rem; min-height: 2.75rem; }
+  .controls media-time-display { padding-inline: 0.25rem; font-size: 0.8rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .stage.fullscreen .controls { transition: none; }
+  .controls { transition: none; }
 }
 
 /* Messages de la discussion par-dessus la vidéo, en haut à droite. */
@@ -192,65 +263,6 @@ video:focus-visible { outline-offset: -3px; }
   font-size: 1rem;
 }
 
-/* Commandes, position et réglages locaux sur une rangée (qui passe à la ligne
-   si la place manque). */
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.6rem;
-  margin-top: 0.6rem;
-}
-
-.timeline {
-  display: flex;
-  flex: 1 1 14rem;
-  align-items: center;
-  gap: 0.4rem;
-  min-width: 0;
-}
-
-.timeline input { flex: 1; min-width: 0; }
-
-.timeline span {
-  min-width: 2.8rem;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.controls .main { min-width: 7rem; }
-
-.local {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.local button {
-  color: var(--text);
-  background: var(--soft-bg);
-}
-
-.local input { width: 5.5rem; }
-
-/* Téléphones : boutons de lecture sur toute la largeur, position puis réglages dessous. */
-@media (max-width: 480px) {
-  .controls > button { flex: 1; padding: 0.7rem 0.4rem; white-space: nowrap; }
-
-  .controls .main { min-width: 0; flex: 2; }
-
-  .timeline { flex-basis: 100%; }
-
-  .local {
-    width: 100%;
-  }
-
-  .local input { flex: 1; width: auto; }
-
-  .timeline span { min-width: 2.6rem; font-size: 0.85rem; }
-
-  video { max-height: 40vh; }
-}
 .message {
   margin: 0.75rem 0 0;
   padding: 0.5rem 0.75rem;

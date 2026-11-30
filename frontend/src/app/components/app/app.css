@@ -41,3 +41,11 @@
   .language { margin-left: 0.25rem; }
   .theme-toggle { margin-left: 0.25rem; }
 }
+
+/* Dans un salon, la barre du salon occupe l'en-tête (le menu reste à droite). */
+header.room { flex-wrap: wrap; gap: 0.5rem 1rem; }
+header.room .slot { flex: 1 1 auto; min-width: 0; }
+
+@media (max-width: 1000px) {
+  header.room .slot { flex-basis: 100%; order: 1; }
+}

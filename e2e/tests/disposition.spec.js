@@ -4,8 +4,8 @@ import { createRoom, openTab, uploadCard, uploadSong } from "./helpers.js";
 
 /*
  * Disposition du salon sur ordinateur : lecteur et discussion côte à côte dans
- * le premier écran, le cadre de la vidéo aux proportions de la vidéo (pas de
- * bandes noires), l'ajout de média et la liste dessous (la page défile).
+ * le premier écran, le cadre de la vidéo de taille fixe en 16:9 (une vidéo d'autres
+ * proportions y tient, réduite), l'ajout de média et la liste dessous (la page défile).
  */
 const CLIP = path.resolve(import.meta.dirname, "../fixtures/clip.mp4");
 
@@ -23,7 +23,7 @@ const layout = (page) =>
       scroll: { width: doc.scrollWidth, height: doc.scrollHeight },
       bar: box(".room-bar"),
       player: box("app-sync-player .player"),
-      // L'image seule : nos contrôles sont sous la vidéo, dans le même cadre.
+      // L'image seule : les commandes passent par-dessus son bas.
       stage: video ? box("app-sync-player .stage video") : null,
       videoRatio: video ? video.videoWidth / video.videoHeight : null,
       chat: box("app-chat .chat"),
@@ -55,10 +55,12 @@ for (const viewport of [
     }
     expect(zones.chat.left).toBeGreaterThanOrEqual(zones.player.right - 1);
     expect(Math.abs(zones.chat.height - zones.player.height)).toBeLessThanOrEqual(2);
-    // L'image a les proportions de la vidéo : pas de bandes noires.
-    expect(Math.abs(zones.stage.width / zones.stage.height - zones.videoRatio)).toBeLessThan(0.02);
-    // Vidéo au plus à la moitié de la hauteur de la fenêtre.
-    expect(zones.stage.height).toBeLessThanOrEqual(zones.viewport.height * 0.5 + 1);
+    // Cadre de taille fixe, en 16:9 (1080p), quelles que soient les proportions de
+    // la vidéo (le clip de test est en 4:3 : il tient dedans, réduit).
+    expect(zones.videoRatio).not.toBeCloseTo(16 / 9, 1);
+    expect(Math.abs(zones.stage.width / zones.stage.height - 16 / 9)).toBeLessThan(0.02);
+    // La moitié de la largeur de l'écran.
+    expect(Math.abs(zones.stage.width - zones.viewport.width / 2)).toBeLessThanOrEqual(10); // 50vw, barre de défilement comprise
     // Ajout et liste dessous, côte à côte ; pas de défilement horizontal.
     expect(zones.add.top).toBeGreaterThanOrEqual(zones.player.bottom - 1);
     expect(zones.list.left).toBeGreaterThanOrEqual(zones.add.right - 1);
@@ -72,6 +74,25 @@ for (const viewport of [
     await expect(tab).toBeInViewport();
   });
 }
+
+test("dans un salon, la barre du salon est dans l'en-tête, à la place du nom du site", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await page.goto("/");
+  await expect(page.locator("header").first()).toContainText("Sharing Platform");
+
+  await createRoom(page, "Alex");
+  const header = page.locator("body > app-root > header");
+  await expect(header.locator(".room-bar h1.code")).toBeVisible();
+  await expect(header.getByRole("button", { name: "Copier le lien" })).toBeVisible();
+  await expect(header.locator(".participants li")).toContainText("Alex");
+  await expect(header).not.toContainText("Sharing Platform");
+  // Une seule barre : pas de seconde copie dans la page.
+  await expect(page.locator(".room-bar")).toHaveCount(1);
+
+  await page.getByRole("link", { name: "Accueil" }).click();
+  await expect(header).toContainText("Sharing Platform");
+  await expect(page.locator(".room-bar")).toHaveCount(0);
+});
 
 test("ordinateur : avec un audio, la discussion garde 22rem de haut", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 820 });

@@ -79,12 +79,14 @@ les courtes vidéos de `e2e/fixtures/` (MP4, MKV, AVI, son silencieux) pour la v
 
 ### Disposition
 
-Sur ordinateur, le premier écran montre la barre du salon (code, actions,
-participants), puis le lecteur et la discussion côte à côte, à la même
+Dans un salon, la barre du salon (code, actions, participants) occupe
+l'en-tête, à la place du nom du site. Sur ordinateur, le premier écran montre
+ensuite le lecteur et la discussion côte à côte, à la même
 hauteur ; l'ajout d'un média et la liste des médias sont juste en dessous (la
-page défile). Le cadre de la vidéo prend les proportions de la vidéo (pas de
-bandes noires, la barre du lecteur a la largeur de l'image) et ne dépasse pas
-la moitié de la hauteur de la fenêtre. Les trois façons d'ajouter un média
+page défile). Le cadre de la vidéo a toujours la même taille : 16:9 (1080p),
+la moitié de la largeur de l'écran sur ordinateur, sans
+dépasser la hauteur de la fenêtre ; une vidéo d'autres proportions y tient en
+entier, réduite. En plein écran, elle occupe tout l'écran. Les trois façons d'ajouter un média
 sont des onglets : **Envoyer** (upload), **Fichier local** et **En direct
 (P2P)**. Sur téléphone et tablette, les zones s'empilent.
 
@@ -99,16 +101,19 @@ Choisir un média le **lance pour tout le salon** dès que chacun l'a chargé
 (45 s d'attente au plus par participant). Un média local reste en pause :
 chacun doit d'abord choisir sa copie.
 
-Le lecteur a **un seul jeu de contrôles**, le même en plein écran : ±10 s,
-lecture / pause, barre de temps, volume, plein écran. Un clic sur l'image met
+Le lecteur a **un seul jeu de contrôles**, le même en plein écran, par-dessus
+le bas de l'image : barre de temps, lecture / pause, −10 s / +10 s, son et
+volume, temps écoulé / durée, plein écran (entrer et sortir). Ce sont les
+composants de [Media Chrome](https://github.com/muxinc/media-chrome) (MIT),
+utilisés « contrôlés » : ils affichent l'état du salon et chaque clic devient
+une commande pour tout le salon. Un clic sur l'image met
 en pause ou relance, un double-clic passe en plein écran. Au clavier, partout
 sur la page du salon (sauf pendant une saisie) : espace ou K pour lecture /
 pause, flèches gauche / droite pour −5 / +5 s, J / L pour −10 / +10 s, flèches
 haut / bas pour le volume (le sien seulement), M pour couper le son, F pour le
 plein écran. Les touches multimédia et le casque fonctionnent aussi. Tout cela pilote
-**tout le salon** ; le volume reste propre à chaque participant. En plein
-écran, les contrôles passent par-dessus le bas de la vidéo et se cachent après
-3 s sans bouger la souris pendant la lecture.
+**tout le salon** ; le volume reste propre à chaque participant. Pendant la
+lecture, les contrôles se cachent après 3 s sans bouger la souris.
 
 ### Discussion
 

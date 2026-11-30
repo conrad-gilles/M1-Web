@@ -63,7 +63,7 @@ test("une vidéo MP4 s'ouvre dans un lecteur <video> synchronisé, sans charger 
   for (const person of [page, sam]) {
     await expect(person.locator("app-sync-player video")).toBeVisible();
     await expect(person.locator("app-sync-player audio")).toHaveCount(0);
-    await expect(person.getByRole("button", { name: "Plein écran" })).toBeVisible();
+    await expect(person.locator("app-sync-player media-fullscreen-button")).toBeVisible();
   }
 
   // Lancement automatique dès que les deux ont chargé la vidéo.
@@ -84,7 +84,7 @@ test("passer d'un audio à une vidéo remplace <audio> par <video> chez tout le 
   await play(page, "Song 1");
   await Promise.all([waitForPlayer(page), waitForPlayer(sam)]);
   await expect(sam.locator("app-sync-player audio")).toHaveCount(1);
-  await expect(sam.getByRole("button", { name: "Plein écran" })).toHaveCount(0);
+  await expect(sam.locator("app-sync-player media-fullscreen-button")).toHaveCount(0);
 
   await play(page, "Clip MP4");
   for (const person of [page, sam]) {

@@ -1,9 +1,21 @@
-import { Component, OnDestroy, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  TemplateRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { I18nService } from '../../shared/i18n/i18n.service';
+import { HeaderSlotService } from '../../shared/layout/header-slot.service';
 import { Media } from '../../shared/models/media.model';
 import { Room } from '../../shared/models/room.model';
 import { RoomService } from '../../shared/services/room.service';
@@ -20,11 +32,20 @@ const NOTICE_DURATION = 3000;
 
 /** A room: its code, its participants, its media files and the synced player. */
 @Component({
-  imports: [MediaLibraryComponent, SyncPlayerComponent, ChatComponent],
+  imports: [MediaLibraryComponent, SyncPlayerComponent, ChatComponent, NgTemplateOutlet],
+  host: { '[class.bar-in-header]': 'inHeader()' },
   templateUrl: './room-page.html',
   styleUrl: './room-page.css',
 })
 export class RoomPageComponent implements OnDestroy {
+  /** Barre du salon : dans l'en-tête de l'application quand il y en a un. */
+  private readonly headerSlot = inject(HeaderSlotService);
+  readonly inHeader = this.headerSlot.hasOutlet;
+  private readonly bar = viewChild.required<TemplateRef<unknown>>('bar');
+  private readonly showBarInHeader = effect(() => {
+    if (this.inHeader()) this.headerSlot.content.set(this.bar());
+  });
+
   private readonly rooms = inject(RoomService);
   private readonly sync = inject(SyncService);
   private readonly sessionService = inject(RoomSessionService);
@@ -115,6 +136,7 @@ export class RoomPageComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.headerSlot.content.set(null); // l'en-tête retrouve le nom du site
     this.sync.disconnect();
   }
 

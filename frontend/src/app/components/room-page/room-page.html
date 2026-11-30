@@ -1,6 +1,9 @@
 <!-- Tableau de bord du salon : tout tient sur un écran d'ordinateur (chaque
      panneau défile seul si besoin) ; sur téléphone, les panneaux s'empilent. -->
-<header class="card room-bar">
+<!-- Barre du salon : affichée dans l'en-tête de l'application (HeaderSlotService),
+     ou ici s'il n'y en a pas. -->
+<ng-template #bar>
+<div class="room-bar" [class.card]="!inHeader()" [class.in-header]="inHeader()">
   <div class="room-id">
     <span class="eyebrow">{{ t('room.eyebrow') }}</span>
     <h1 class="code" [attr.aria-label]="t('room.codeLabel')">{{ code() }}</h1>
@@ -28,7 +31,11 @@
       }
     </ul>
   </div>
-</header>
+</div>
+</ng-template>
+@if (!inHeader()) {
+  <ng-container *ngTemplateOutlet="bar" />
+}
 
 @if (loadError()) {
   <p class="message error load-error" role="alert">{{ server(loadError()) }}</p>

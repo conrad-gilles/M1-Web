@@ -97,7 +97,6 @@
     <div
       #stage
       class="stage"
-      [style.--video-ratio]="videoRatio()"
       [class.video]="playerKind() === 'video' && (url() || liveStream())"
       [class.fullscreen]="fullscreenActive()"
       [class.idle]="controlsIdle() && !paused()"
@@ -123,7 +122,6 @@
             (seeked)="onNativeSeeked()"
             (volumechange)="onVolumeChange()"
             (loadedmetadata)="onLoadedMetadata()"
-            (resize)="onResize()"
             (timeupdate)="onTimeUpdate()"
             (ended)="onEnded()"
             (error)="onMediaError()"
@@ -154,63 +152,65 @@
           ></audio>
         }
 
-        <!-- Une seule rangée : commandes du salon, position, réglages locaux.
-             En plein écran, elle passe par-dessus le bas de la vidéo et se
-             cache après 3 s sans mouvement de souris pendant la lecture. -->
-        <div class="controls">
-          <button type="button" (click)="skip(-10)" [disabled]="!online()" [attr.aria-label]="t('player.back10')">
-            −10 s
-          </button>
-          <button type="button" class="main" (click)="togglePlay()" [disabled]="!online()">
-            {{ paused() ? t('player.play') : t('player.pause') }}
-          </button>
-          <button type="button" (click)="skip(10)" [disabled]="!online()" [attr.aria-label]="t('player.forward10')">
-            +10 s
-          </button>
-
-          <div class="timeline">
-            <span aria-hidden="true">{{ formatTime(shownPosition()) }}</span>
-            <input
-              type="range"
-              min="0"
-              step="0.1"
-              [max]="duration()"
-              [value]="shownPosition()"
-              [disabled]="!online() || duration() === 0"
-              (input)="onScrub($event)"
-              (change)="onScrubEnd($event)"
-              [attr.aria-label]="t('player.position')"
-              [attr.aria-valuetext]="
-                t('player.positionOf', { position: formatTime(shownPosition()), duration: formatTime(duration()) })
-              "
-            />
-            <span aria-hidden="true">{{ formatTime(duration()) }}</span>
-          </div>
-
-          <span class="local">
-            <button type="button" (click)="toggleMute()" [attr.aria-pressed]="muted()">
-              {{ muted() ? t('player.muted') : t('player.sound') }}
-            </button>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              [value]="volume()"
-              (input)="setVolume($event)"
-              [attr.aria-label]="t('player.volume')"
-            />
+        <!-- Commandes Media Chrome, par-dessus le bas du cadre (aussi en plein
+             écran) ; elles se cachent après 3 s sans mouvement pendant la
+             lecture. Elles ne font qu'afficher l'état (attributs media*) et
+             demander (événements media*request) : voir onPlayRequest… -->
+        <div
+          class="controls"
+          (mediaplayrequest)="onPlayRequest()"
+          (mediapauserequest)="onPauseRequest()"
+          (mediaseekrequest)="onSeekRequest($event)"
+          (mediavolumerequest)="onVolumeRequest($event)"
+          (mediamuterequest)="setMuted(true)"
+          (mediaunmuterequest)="setMuted(false)"
+          (mediaenterfullscreenrequest)="toggleFullscreen()"
+          (mediaexitfullscreenrequest)="toggleFullscreen()"
+        >
+          <media-time-range
+            class="timeline"
+            [attr.mediacurrenttime]="shownPosition()"
+            [attr.mediaduration]="duration()"
+            [attr.mediapaused]="paused() ? '' : null"
+            [attr.disabled]="!online() || duration() === 0 ? '' : null"
+            [attr.aria-label]="t('player.position')"
+          ></media-time-range>
+          <div class="bar">
+            <media-play-button
+              class="main"
+              [attr.mediapaused]="paused() ? '' : null"
+              [attr.disabled]="!online() ? '' : null"
+            ></media-play-button>
+            <media-seek-backward-button
+              seekoffset="10"
+              [attr.mediacurrenttime]="shownPosition()"
+              [attr.disabled]="!online() ? '' : null"
+            ></media-seek-backward-button>
+            <media-seek-forward-button
+              seekoffset="10"
+              [attr.mediacurrenttime]="shownPosition()"
+              [attr.disabled]="!online() ? '' : null"
+            ></media-seek-forward-button>
+            <media-mute-button [attr.mediavolumelevel]="volumeLevel()"></media-mute-button>
+            <media-volume-range
+              [attr.mediavolume]="muted() ? 0 : volume()"
+              [attr.mediavolumelevel]="volumeLevel()"
+            ></media-volume-range>
+            <media-time-display
+              showduration
+              [attr.mediacurrenttime]="shownPosition()"
+              [attr.mediaduration]="duration()"
+            ></media-time-display>
+            <span class="spacer"></span>
             @if (fullscreenActive()) {
-              <button type="button" (click)="chatOpen.set(!chatOpen())" [attr.aria-pressed]="chatOpen()">
+              <button type="button" class="chat-toggle" (click)="chatOpen.set(!chatOpen())" [attr.aria-pressed]="chatOpen()">
                 {{ t('player.chat') }}
               </button>
             }
             @if (playerKind() === 'video' && (url() || liveStream())) {
-              <button type="button" (click)="toggleFullscreen()">
-                {{ fullscreenActive() ? t('player.exitFullscreen') : t('player.fullscreen') }}
-              </button>
+              <media-fullscreen-button [attr.mediaisfullscreen]="fullscreenActive() ? '' : null"></media-fullscreen-button>
             }
-          </span>
+          </div>
         </div>
       </div>
 

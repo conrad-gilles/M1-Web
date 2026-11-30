@@ -100,11 +100,12 @@ export async function gap(a, b) {
 /** Bouton principal du lecteur (Lecture / Pause). */
 export const playButton = (page) => page.locator("app-sync-player .controls .main");
 
-/** Déplace tout le salon avec le curseur de position. */
+/**
+ * Déplace tout le salon avec la barre de temps (Media Chrome) : comme elle,
+ * on émet une demande de déplacement ; le lecteur l'envoie au salon.
+ */
 export async function seekTo(page, seconds) {
-  await page.locator("app-sync-player .timeline input").evaluate((el, value) => {
-    el.value = String(value);
-    el.dispatchEvent(new Event("input"));
-    el.dispatchEvent(new Event("change"));
+  await page.locator("app-sync-player media-time-range").evaluate((el, value) => {
+    el.dispatchEvent(new CustomEvent("mediaseekrequest", { bubbles: true, composed: true, detail: value }));
   }, seconds);
 }
