@@ -143,7 +143,7 @@ Rules:
      otherwise the room would keep pausing itself.
    - When a participant reports buffering, the server pauses the room and remembers who is buffering.
      Once every one of them reports `canplay` again, the server resumes the room for everyone.
-   - **10 s limit.** If a participant is still buffering after 10 s, the room resumes without them. They
+   - **45 s limit** (10 s until November 2026). If a participant is still buffering after 45 s, the room resumes without them. They
      stay in the room and catch up on their own (drift correction seeks them back to the right position
      once their player can play). This way one slow connection cannot freeze the room.
    - A participant who disconnects is removed from the waiting list immediately.
@@ -497,7 +497,7 @@ for demos of phases 3.1 to 3.3; if it becomes annoying, do phase 3.4 earlier.
 | Question | Decision |
 |---|---|
 | Who controls playback? | **Everyone** in the room. Finer-grained control may come later (§5 rule 7). |
-| Buffering | The **room waits for the slowest participant**, at most 10 s, then continues without them; buffering under 0.5 s is ignored (§5 rule 5). |
+| Buffering | The **room waits for the slowest participant**, at most 45 s, then continues without them; buffering under 0.5 s is ignored (§5 rule 5). After a stall a player only reports ready with 8 s buffered ahead (doubling up to 30 s when stalls are close together, at most 40 s of waiting). November 2026: the limit was 10 s and players resumed with a fraction of a second buffered; on a slow live (P2P) share this gave constant play/stop and excluded the viewer, who then kept jumping to unloaded positions. |
 | Paid services | **Never**, not even later (§2). |
 | P2P host leaves | The room ends; accepted for the first P2P version (§4). |
 | Forwarded playback URLs | Accepted for now (§8). |
@@ -564,7 +564,7 @@ see below).
 | Room chat over Socket.IO (`chat:send` / `chat:message` / `chat:history`): author from the token, 500 characters, 5 messages per 5 s, last 200 kept in memory per room. In full screen, messages from others pop up over the video for 6 s (the player's wrapper goes full screen; a video-only full screen from the browser's own button shows them as a subtitle cue instead). Also fixed: a code change missed while the socket connects or reconnects is now picked up (the room is re-read on every connection) | `backend/src/sync/chat.js`, `backend/src/realtime.js`, `components/chat/`, `components/sync-player/`, `components/room-page/`, `e2e/tests/chat.spec.js` |
 | Dark mode: colours as CSS variables with a light and a dark set (`data-theme` on `<html>`), 🌙/☀️ toggle in the header, system preference on the first visit, choice remembered; the Material snackbar follows | `frontend/src/styles.css`, `shared/theme/`, `components/app/`, `e2e/tests/theme.spec.js` |
 | French / English interface: `I18nService` (signal-based, `t('key')` in templates), dictionaries with a compile-time check that every French key has an English text, translation of the backend's French messages, FR / EN switch in the header | `frontend/src/app/shared/i18n/`, `components/app/`, `e2e/tests/langue.spec.js` |
-| One-screen room layout (UI only): on a computer (≥ 1000 px) the room is a dashboard the height of the window with no page scroll: room bar (code, actions, participants) on top, player and chat side by side, then "Add a media" and the media list side by side; each panel scrolls on its own and the player row takes only what it needs (audio) up to 62 % (video). The three ways to add a media (upload, local file, live P2P) are tabs instead of stacked cards. The home hero is gone (the header already names the site). Phones and tablets stack the panels and scroll the page; the header stays on one line | `components/room-page/`, `components/media-library/`, `components/home-page/`, `components/app/`, `frontend/src/styles.css`, `e2e/tests/disposition.spec.js` |
+| Room layout (UI only): on a computer (≥ 1000 px) the first screen shows the room bar (code, actions, participants), then the player and the chat side by side at the same height; "Add a media" and the media list are below, side by side (the page scrolls). The video frame takes the video's aspect ratio (no black bars, the browser's control bar is as wide as the picture), at most half the window height. (A first version fitted everything in one screen with no page scroll; filling in forms in small scrolling panels was awkward, so the page scrolls again.) The three ways to add a media (upload, local file, live P2P) are tabs instead of stacked cards. The home hero is gone (the header already names the site). Phones and tablets stack the panels and scroll the page; the header stays on one line | `components/room-page/`, `components/media-library/`, `components/home-page/`, `components/app/`, `frontend/src/styles.css`, `e2e/tests/disposition.spec.js` |
 | End-to-end video tests and their clips | `e2e/tests/video.spec.js`, `e2e/fixtures/` |
 
 Choices made while implementing, to review:

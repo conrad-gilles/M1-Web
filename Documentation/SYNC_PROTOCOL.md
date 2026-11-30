@@ -113,11 +113,17 @@ Commandes :
 6. **Buffering : le salon attend le participant le plus lent.**
    - Un blocage de moins de 0,5 s est ignoré (il y en a après chaque lecture et
      chaque saut).
+   - Le client n'envoie `buffer:end` qu'avec assez d'avance en mémoire : 8 s,
+     doublées à chaque blocage rapproché (moins d'une minute après le
+     précédent) jusqu'à 30 s ; ou la fin du média chargée ; ou le navigateur
+     qui ne télécharge plus ; et au plus 40 s après `buffer:start`. Sinon, sur
+     une connexion juste assez rapide, le salon repartirait avec une fraction de
+     seconde et se rebloquerait aussitôt.
    - Au-delà, le client envoie `buffer:start`. Le serveur met le salon en pause
      (`action: "buffering"`) et note qui il attend (`waitingFor`).
    - Quand tous ont envoyé `buffer:end`, le serveur relance la lecture
      (`action: "resume"`).
-   - **Limite de 10 s.** Un participant encore bloqué après 10 s ne retient plus
+   - **Limite de 45 s.** Un participant encore bloqué après 45 s ne retient plus
      le salon, qui repart sans lui. Ses nouveaux `buffer:start` sont ignorés
      jusqu'à son prochain `buffer:end` ; la correction de dérive le ramène
      ensuite à la bonne position.

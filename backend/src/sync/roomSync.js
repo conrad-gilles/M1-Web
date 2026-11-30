@@ -8,7 +8,11 @@ import {
 } from "./playback.js";
 
 // Un participant encore bloqué après ce délai ne retient plus le salon.
-export const BUFFER_TIMEOUT_MS = 10_000;
+// 45 s : le lecteur reprend avec quelques secondes d'avance (au plus 40 s
+// d'attente, voir sync-player.ts) ; une limite plus courte excluait les
+// connexions lentes (partage direct), qui se retrouvaient en retard à sauter
+// sans cesse vers des passages pas encore chargés.
+export const BUFFER_TIMEOUT_MS = 45_000;
 
 /**
  * Source de vérité de la lecture d'un salon. Les clients n'appliquent que
@@ -17,7 +21,7 @@ export const BUFFER_TIMEOUT_MS = 10_000;
  * Règles (voir Documentation/SYNC_PROTOCOL.md) :
  * - tout le monde peut lancer, mettre en pause, déplacer ou changer le média ;
  *   si deux commandes se croisent, la dernière reçue gagne ;
- * - quand un participant met en mémoire tampon, le salon l'attend, 10 s au
+ * - quand un participant met en mémoire tampon, le salon l'attend, 45 s au
  *   plus, puis reprend sans lui.
  *
  * L'horloge et les minuteurs sont injectés pour pouvoir être simulés en test.
@@ -183,7 +187,7 @@ export class RoomSync {
 
   bufferTimedOut(participantId) {
     if (!this.waiting.has(participantId)) return;
-    // Limite de 10 s : une connexion lente ne peut pas figer le salon.
+    // Limite de 45 s : une connexion trop lente ne peut pas figer le salon.
     this.excluded.add(participantId);
     this.stopWaitingFor(participantId);
   }

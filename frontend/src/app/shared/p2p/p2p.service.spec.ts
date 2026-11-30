@@ -101,6 +101,20 @@ describe('P2pService : requêtes du service worker', () => {
     expect(replies.at(-1)).toEqual({ error: 'closed' });
   });
 
+  it('mesure le débit reçu et le compare au débit de la vidéo', async () => {
+    // Vidéo de 1000 octets sur 4 s : 2000 bit/s.
+    expect(service.speed('m1', 4)).toEqual({ received: 0, needed: 0.002 });
+
+    request(service.pageId);
+    await settle();
+    sink!.chunk(new Uint8Array(625_000).buffer); // 5 Mbit en 5 s : 1 Mbit/s
+    await settle();
+
+    expect(service.speed('m1', 4)?.received).toBeCloseTo(1, 5);
+    expect(service.speed('inconnu', 4)).toBeNull();
+    expect(service.speed('m1', 0)).toBeNull();
+  });
+
   it('média inconnu de cette page : erreur explicite', async () => {
     const { replies } = request(service.pageId, 'inconnu');
     await settle();

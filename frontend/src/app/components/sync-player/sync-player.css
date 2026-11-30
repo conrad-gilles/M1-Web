@@ -1,27 +1,11 @@
-:host { display: block; }
+/* Hauteur maximale de la vidéo : la page garde de la place pour le reste. */
+:host {
+  display: block;
+  --stage-max-height: 50vh;
+}
 
-/* Dans le tableau de bord (ordinateur), le lecteur remplit sa case : la vidéo
-   prend toute la hauteur restante, en gardant ses proportions. */
-@media (min-width: 1000px) {
-  :host { height: 100%; }
-
-  .player {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    overflow: auto;
-  }
-
-  .stage {
-    flex: 1 1 auto;
-    min-height: 8rem;
-  }
-
-  .stage video {
-    height: 100%;
-    max-height: none;
-    object-fit: contain;
-  }
+@media (max-width: 600px) {
+  :host { --stage-max-height: 40vh; }
 }
 
 .player { padding: 0.75rem 1rem; }
@@ -66,10 +50,26 @@ video {
   background: #000;
   border-radius: 0.5rem;
 }
-/* Cadre de la vidéo : c'est lui qui passe en plein écran, avec la discussion. */
-.stage { position: relative; }
+/* Cadre de la vidéo : c'est lui qui passe en plein écran, avec la discussion.
+   Il prend les proportions de la vidéo (--video-ratio, lues à son chargement) :
+   la barre du lecteur du navigateur a la largeur de l'image, sans bandes noires.
+   Trop haute, la vidéo est réduite et centrée. */
+.stage {
+  position: relative;
+  aspect-ratio: var(--video-ratio, 16 / 9);
+  width: min(100%, calc(var(--stage-max-height) * var(--video-ratio, 1.7778)));
+  margin-inline: auto;
+}
+
+.stage video {
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
 
 .stage:fullscreen {
+  width: 100%;
+  aspect-ratio: auto;
   display: flex;
   align-items: center;
   justify-content: center;

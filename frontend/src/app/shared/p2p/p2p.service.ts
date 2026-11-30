@@ -10,6 +10,8 @@ const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 const CONNECT_TIMEOUT_MS = 15_000;
 /** Adresse que le lecteur charge ; le service worker la sert depuis le pair. */
 const STREAM_PREFIX = '/p2p-stream/';
+/** Fenêtre de mesure du débit reçu. */
+const SPEED_WINDOW_MS = 5_000;
 /** Le service worker doit contrôler la page avant ce délai (sinon : échec explicite). */
 const WORKER_TIMEOUT_MS = 10_000;
 
@@ -51,6 +53,8 @@ export class P2pService {
   private readonly peers = new Map<string, Peer>();
   /** Médias en lecture chez ce spectateur : identifiant -> qui partage et taille. */
   private readonly streams = new Map<string, { ownerId: string; size: number; mime: string }>();
+  /** Octets reçus récemment par média (instant, taille), pour mesurer le débit. */
+  private readonly received = new Map<string, { at: number; bytes: number }[]>();
   /** Identifiant de cette page, pour que le service worker s'adresse à elle. */
   readonly pageId = crypto.randomUUID();
   private worker?: Promise<void>;
@@ -90,6 +94,31 @@ export class P2pService {
     const { size, mime } = await client.info(media.id);
     this.streams.set(media.id, { ownerId, size, mime });
     return `${STREAM_PREFIX}${media.id}?page=${this.pageId}`;
+  }
+
+  /**
+   * Débit reçu ces dernières secondes et débit moyen de la vidéo (taille ÷
+   * durée), en Mbit/s. Null si le média n'est pas lu en direct ici.
+   */
+  speed(mediaId: string, duration: number): { received: number; needed: number } | null {
+    const stream = this.streams.get(mediaId);
+    if (!stream || duration <= 0) return null;
+    const since = Date.now() - SPEED_WINDOW_MS;
+    const samples = (this.received.get(mediaId) ?? []).filter((sample) => sample.at >= since);
+    this.received.set(mediaId, samples);
+    const bytes = samples.reduce((total, sample) => total + sample.bytes, 0);
+    return {
+      received: (bytes * 8) / (SPEED_WINDOW_MS / 1000) / 1e6,
+      needed: (stream.size * 8) / duration / 1e6,
+    };
+  }
+
+  private countReceived(mediaId: string, bytes: number): void {
+    const samples = this.received.get(mediaId) ?? [];
+    samples.push({ at: Date.now(), bytes });
+    // Une fenêtre courte suffit : on ne garde pas d'historique.
+    while (samples.length && samples[0].at < Date.now() - SPEED_WINDOW_MS) samples.shift();
+    this.received.set(mediaId, samples);
   }
 
   /** Oublie la connexion à un pair (pour réessayer après un échec). */
@@ -242,7 +271,10 @@ export class P2pService {
         if (cancelled) return;
         handle = client.stream(message.mediaId!, message.start ?? 0, message.end ?? null, {
           begin: (info) => post({ begin: { ...info, mime: stream.mime } }),
-          chunk: (bytes) => post({ chunk: bytes }, [bytes]),
+          chunk: (bytes) => {
+            this.countReceived(message.mediaId!, bytes.byteLength);
+            post({ chunk: bytes }, [bytes]);
+          },
           end: () => {
             post({ end: true });
             port.close();

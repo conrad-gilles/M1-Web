@@ -76,7 +76,7 @@
       <!-- Le plein écran porte sur ce cadre (vidéo + messages de la discussion
            par-dessus), pas sur la vidéo seule : rien ne s'affiche au-dessus
            d'un élément <video> mis lui-même en plein écran. -->
-      <div #stage class="stage">
+      <div #stage class="stage" [style.--video-ratio]="videoRatio()">
       <video
         #player
         [src]="url()"
@@ -176,6 +176,17 @@
 
     @if (waitingFor().length > 0) {
       <p class="message loading" role="status">{{ t('player.waitingFor', { names: waitingNames() }) }}</p>
+    }
+    @if (p2pSpeed(); as speed) {
+      <p class="message loading p2p-speed" role="status">
+        {{
+          t(speed.received < speed.needed ? 'player.p2pSpeedSlow' : 'player.p2pSpeed', {
+            received: speed.received.toFixed(1),
+            needed: speed.needed.toFixed(1),
+            name: media()?.owner?.name ?? '',
+          })
+        }}
+      </p>
     }
   } @else if (!error()) {
     <p>{{ state() ? t('player.loading') : t('player.empty') }}</p>

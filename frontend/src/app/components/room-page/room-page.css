@@ -1,11 +1,12 @@
 /*
- * Tableau de bord du salon.
- * Ordinateur (≥ 1000 px) : une grille à la hauteur de la fenêtre, sans
- * défilement de la page ; chaque panneau défile seul si son contenu dépasse.
+ * Salon.
+ * Ordinateur (≥ 1000 px) : lecteur et discussion côte à côte, à la même
+ * hauteur, dans le premier écran ; l'ajout de média et la liste dessous (la
+ * page défile un peu pour les atteindre).
  *   ┌ barre du salon (code, actions, participants) ───────────┐
  *   │ lecteur                              │ discussion        │
- *   │ ajouter un média │ médias du salon   │                   │
- * Téléphone et tablette : les panneaux s'empilent et la page défile.
+ *   │ ajouter un média   │ médias du salon                     │
+ * Téléphone et tablette : les panneaux s'empilent.
  */
 :host {
   display: flex;
@@ -16,21 +17,24 @@
 @media (min-width: 1000px) {
   :host {
     display: grid;
-    height: 100%;
+    align-items: start;
     grid-template-columns: minmax(0, 1fr) minmax(280px, 22rem);
-    /* Le lecteur prend la place dont il a besoin (peu pour un audio, jusqu'à 62 %
-       pour une vidéo) ; l'ajout de média et la liste ont le reste. */
-    grid-template-rows: auto fit-content(62%) minmax(14rem, 1fr);
     grid-template-areas:
       'bar bar'
       'player chat'
-      'library chat';
+      'library library';
   }
 
   .room-bar { grid-area: bar; }
-  .area-player { grid-area: player; min-height: 0; }
-  .area-chat { grid-area: chat; min-height: 0; }
-  .area-library { grid-area: library; min-height: 0; }
+  .area-player { grid-area: player; }
+  /* La discussion prend la hauteur du lecteur (sans l'agrandir), 22rem au moins. */
+  .area-chat {
+    grid-area: chat;
+    align-self: stretch;
+    contain: size;
+    min-height: 22rem;
+  }
+  .area-library { grid-area: library; }
   .load-error { grid-column: 1 / -1; }
 }
 

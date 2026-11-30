@@ -48,6 +48,9 @@ interface FakeMediaState {
   playbackRate: number;
   volume: number;
   muted: boolean;
+  networkState: number;
+  /** Fin de la plage chargée qui commence à 0 (`buffered`). */
+  bufferedEnd: number;
 }
 
 describe('SyncPlayerComponent', () => {
@@ -91,6 +94,8 @@ describe('SyncPlayerComponent', () => {
       playbackRate: 1,
       volume: 1,
       muted: false,
+      networkState: 2,
+      bufferedEnd: 200,
       ...overrides,
     };
     for (const key of Object.keys(fake) as (keyof FakeMediaState)[]) {
@@ -100,6 +105,10 @@ describe('SyncPlayerComponent', () => {
         set: (value: never) => (fake[key] = value),
       });
     }
+    Object.defineProperty(element, 'buffered', {
+      configurable: true,
+      get: () => ({ length: 1, start: () => 0, end: () => fake.bufferedEnd }),
+    });
     // Comme un vrai navigateur : play() et pause() déclenchent les événements
     // play / pause quand l'état change.
     play = vi.fn(() => {
@@ -180,6 +189,23 @@ describe('SyncPlayerComponent', () => {
     };
     const typed = () => commands() as { type: string; position?: number }[];
     const sent = (type: string) => typed().filter((command) => command.type === type);
+
+    it('le cadre prend les proportions de la vidéo (pas de bandes noires)', () => {
+      receive(playback());
+      http.expectOne('/api/media/m1/url').flush({ url: '/u', expiresAt: '', media: media('m1', 'video') });
+      fixture.detectChanges();
+      const stage = host().querySelector<HTMLElement>('.stage')!;
+      expect(stage.style.getPropertyValue('--video-ratio')).toBe(String(16 / 9)); // avant le chargement
+
+      stubElement();
+      Object.defineProperty(element, 'videoWidth', { configurable: true, value: 1920 });
+      Object.defineProperty(element, 'videoHeight', { configurable: true, value: 800 });
+      element.dispatchEvent(new Event('loadedmetadata'));
+      fixture.detectChanges();
+
+      expect(component.videoRatio()).toBe(2.4);
+      expect(stage.style.getPropertyValue('--video-ratio')).toBe('2.4');
+    });
 
     it('le lecteur affiche les contrôles natifs, pour la vidéo comme pour l’audio', () => {
       loadMedia(playback(), {}, media('m1', 'video'));
@@ -545,6 +571,29 @@ describe('SyncPlayerComponent', () => {
       expect(probe).toHaveBeenCalled();
       expect(p2p.sharedFile('p1')).toBe(file);
       expect(host().querySelector('video')?.getAttribute('src')).toBe('blob:mon-fichier');
+    });
+
+    it('blocage pendant la lecture : affiche le débit reçu et celui que demande la vidéo', async () => {
+      prepare.mockResolvedValue('/p2p-stream/p1?page=abc');
+      const speed = vi.spyOn(p2p, 'speed').mockReturnValue({ received: 1.2, needed: 2.4 });
+      await loadP2p();
+      stubElement();
+      element.dispatchEvent(new Event('loadedmetadata'));
+      receive(playback({ mediaId: 'p1', paused: false, position: 0, updatedAt: Date.now() }));
+
+      fake.readyState = 2;
+      advance(1250); // blocage signalé, puis un tick de plus
+
+      expect(bufferEvents()).toEqual(['buffer:start']);
+      expect(speed).toHaveBeenCalledWith('p1', 8);
+      expect(host().querySelector('.p2p-speed')?.textContent).toContain(
+        'Reçu depuis Alex : 1.2 Mbit/s, la vidéo en demande 2.4 : le débit montant de Alex est trop faible',
+      );
+
+      // Assez d'avance : le message disparaît avec la fin du blocage.
+      fake.readyState = 4;
+      advance(250);
+      expect(host().querySelector('.p2p-speed')).toBeNull();
     });
 
     it('flux interrompu pendant la lecture : explication, la connexion est oubliée', async () => {
@@ -1149,6 +1198,90 @@ describe('SyncPlayerComponent', () => {
       fake.readyState = 4;
       advance(250);
       expect(bufferEvents()).toEqual(['buffer:start', 'buffer:end']);
+    });
+
+    describe('reprise avec assez d’avance (pas de lecture hachée)', () => {
+      /** Blocage signalé à 0,8 s, le salon attend ce participant. */
+      const stalledAt = (position: number) => {
+        playing();
+        fake.currentTime = position;
+        fake.bufferedEnd = position;
+        fake.readyState = 2;
+        advance(1000);
+        receive(playback({ paused: true, position }), [{ id: 'p1', name: 'Alex' }]);
+        expect(bufferEvents()).toEqual(['buffer:start']);
+      };
+
+      it('lecture de nouveau possible mais moins de 8 s d’avance : le salon attend encore', () => {
+        stalledAt(10);
+
+        fake.readyState = 4;
+        fake.bufferedEnd = 12; // 2 s d'avance
+        advance(2000);
+        expect(bufferEvents()).toEqual(['buffer:start']);
+        expect(host().querySelector('.status')?.textContent).toContain('Mise en mémoire tampon');
+
+        fake.bufferedEnd = 18.5; // 8,5 s d'avance
+        advance(250);
+        expect(bufferEvents()).toEqual(['buffer:start', 'buffer:end']);
+      });
+
+      it('blocages rapprochés : l’avance demandée double (8 s, puis 16 s)', () => {
+        stalledAt(10);
+        fake.readyState = 4;
+        fake.bufferedEnd = 18.5;
+        advance(250);
+        expect(bufferEvents()).toEqual(['buffer:start', 'buffer:end']);
+
+        // Le salon repart, et bloque de nouveau 20 s plus tard.
+        receive(playback({ paused: false, position: 18, updatedAt: Date.now() }));
+        fake.currentTime = 18;
+        fake.readyState = 2;
+        advance(1000);
+        expect(bufferEvents()).toEqual(['buffer:start', 'buffer:end', 'buffer:start']);
+        receive(playback({ paused: true, position: 18 }), [{ id: 'p1', name: 'Alex' }]);
+
+        fake.readyState = 4;
+        fake.bufferedEnd = 18 + 10; // 10 s : assez la première fois, plus maintenant
+        advance(1000);
+        expect(bufferEvents()).toHaveLength(3);
+        fake.bufferedEnd = 18 + 16.5;
+        advance(250);
+        expect(bufferEvents()).toHaveLength(4);
+      });
+
+      it('repart sans attendre l’avance quand la fin du média est chargée', () => {
+        stalledAt(195);
+        fake.readyState = 4;
+        fake.bufferedEnd = 200;
+        advance(250);
+        expect(bufferEvents()).toEqual(['buffer:start', 'buffer:end']);
+      });
+
+      it('repart quand le navigateur a cessé de télécharger (il n’en prendra pas plus)', () => {
+        stalledAt(10);
+        fake.readyState = 4;
+        fake.bufferedEnd = 13;
+        fake.networkState = 1; // NETWORK_IDLE
+        advance(250);
+        expect(bufferEvents()).toEqual(['buffer:start', 'buffer:end']);
+      });
+
+      it('repart au plus 40 s après le signalement (le serveur cesse d’attendre à 45 s)', () => {
+        stalledAt(10);
+        fake.readyState = 4;
+        fake.bufferedEnd = 11;
+        advance(39_000);
+        expect(bufferEvents()).toEqual(['buffer:start']);
+        advance(1000); // 40 s après le signalement
+        expect(bufferEvents()).toEqual(['buffer:start', 'buffer:end']);
+      });
+
+      it('toujours impossible de lire après 40 s : pas de fin de blocage', () => {
+        stalledAt(10);
+        advance(45_000);
+        expect(bufferEvents()).toEqual(['buffer:start']);
+      });
     });
 
     it('ne saute pas pendant un blocage (cela relancerait le chargement)', () => {

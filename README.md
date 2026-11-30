@@ -79,13 +79,19 @@ les courtes vidéos de `e2e/fixtures/` (MP4, MKV, AVI, son silencieux) pour la v
 
 ### Disposition
 
-Sur ordinateur, tout le salon tient sur un seul écran, sans faire défiler la
-page : la barre du salon (code, actions, participants) en haut, le lecteur et
-la discussion côte à côte, puis l'ajout d'un média et la liste des médias.
-Les trois façons d'ajouter un média sont des onglets : **Envoyer** (upload),
-**Fichier local** et **En direct (P2P)**. Chaque zone défile seule si son
-contenu est long. Sur téléphone et tablette, les zones s'empilent et la page
-défile normalement.
+Sur ordinateur, le premier écran montre la barre du salon (code, actions,
+participants), puis le lecteur et la discussion côte à côte, à la même
+hauteur ; l'ajout d'un média et la liste des médias sont juste en dessous (la
+page défile). Le cadre de la vidéo prend les proportions de la vidéo (pas de
+bandes noires, la barre du lecteur a la largeur de l'image) et ne dépasse pas
+la moitié de la hauteur de la fenêtre. Les trois façons d'ajouter un média
+sont des onglets : **Envoyer** (upload), **Fichier local** et **En direct
+(P2P)**. Sur téléphone et tablette, les zones s'empilent.
+
+Quand un participant met en mémoire tampon, le salon l'attend (45 s au plus)
+et ne repart qu'avec quelques secondes d'avance chargées (8 s, davantage si
+les blocages se répètent) : la lecture ne s'arrête pas sans cesse. En partage
+direct, le lecteur affiche alors le débit reçu et celui que demande la vidéo.
 
 ### Lecteur
 

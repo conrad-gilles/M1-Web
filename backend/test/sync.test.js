@@ -228,7 +228,7 @@ test("buffering de plusieurs participants : reprise quand tous sont prêts", () 
   assert.equal(room.sync.playback.paused, false);
 });
 
-test("limite de 10 s : le salon reprend sans le participant bloqué", () => {
+test("limite de 45 s : le salon reprend sans le participant bloqué", () => {
   const room = playingRoom();
   room.sync.bufferStart(SAM);
 

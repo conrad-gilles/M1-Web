@@ -1,4 +1,4 @@
-:host { display: block; height: 100%; }
+:host { display: block; }
 
 /* Les deux formulaires, côte à côte et centrés : rien d'autre à lire avant d'agir. */
 .home {
@@ -6,7 +6,7 @@
   flex-direction: column;
   justify-content: center;
   max-width: 900px;
-  min-height: 100%;
+  min-height: calc(100dvh - 7rem); /* hauteur de la fenêtre moins l'en-tête */
   margin: 0 auto;
 }
 

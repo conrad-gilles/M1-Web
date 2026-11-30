@@ -1,33 +1,11 @@
 :host { display: block; }
 
-/* Deux panneaux côte à côte : ajouter un média (onglets) et médias du salon.
-   Ordinateur : ils remplissent leur case du tableau de bord et défilent seuls. */
+/* Deux panneaux côte à côte : ajouter un média (onglets) et médias du salon. */
 .library {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start;
   gap: 0.75rem;
-}
-
-@media (min-width: 1000px) {
-  :host { height: 100%; }
-
-  .library {
-    height: 100%;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .add-panel,
-  .list-panel {
-    min-height: 0;
-    overflow: auto;
-  }
-
-  /* Les onglets restent en haut du panneau quand son contenu défile. */
-  .tabs {
-    position: sticky;
-    top: -0.75rem;
-    z-index: 1;
-  }
 }
 
 .card {

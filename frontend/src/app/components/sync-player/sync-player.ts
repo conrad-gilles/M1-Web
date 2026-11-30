@@ -33,6 +33,22 @@ const TICK_MS = 250;
 const CORRECTION_INTERVAL_MS = 1000;
 /** Un blocage plus court que cela n'est pas signalé au salon. */
 const BUFFERING_REPORT_DELAY_MS = 500;
+/**
+ * Après un blocage signalé, le salon ne repart qu'avec cette avance en mémoire
+ * (secondes) : sinon, sur une connexion juste assez rapide, il repartirait avec
+ * une fraction de seconde et se rebloquerait aussitôt (lecture hachée).
+ */
+export const REBUFFER_AHEAD_SECONDS = 8;
+/** Blocages rapprochés (moins d'une minute) : l'avance demandée double, jusqu'à ce plafond. */
+export const REBUFFER_AHEAD_MAX_SECONDS = 30;
+const REBUFFER_STREAK_MS = 60_000;
+/**
+ * Au plus ce temps après le signalement, si la lecture est possible : le
+ * serveur cesse d'attendre à 45 s (BUFFER_TIMEOUT_MS), il faut repartir avant.
+ */
+export const REBUFFER_MAX_WAIT_MS = 40_000;
+/** HTMLMediaElement.NETWORK_IDLE : le navigateur a cessé de télécharger (il juge en avoir assez). */
+const NETWORK_IDLE = 1;
 /** En pause, on recale le lecteur au-delà de cet écart (secondes). */
 const PAUSED_TOLERANCE = 0.05;
 /** HTMLMediaElement.HAVE_METADATA : durée connue, déplacement possible. */
@@ -137,6 +153,10 @@ export class SyncPlayerComponent implements OnDestroy {
    * fichier à choisir de nouveau par celui qui le partage (page rechargée).
    */
   readonly p2pStatus = signal<'idle' | 'connecting' | 'reshare'>('idle');
+  /** Proportions de la vidéo (largeur ÷ hauteur) : le cadre les prend, sans bandes noires. */
+  readonly videoRatio = signal(16 / 9);
+  /** Pendant un blocage d'un partage direct : débit reçu et débit de la vidéo (Mbit/s). */
+  readonly p2pSpeed = signal<{ received: number; needed: number } | null>(null);
   /** Média local (ou partage à rechoisir) pour lequel ce participant n'a pas encore choisi de fichier. */
   readonly needsLocalFile = computed(
     () =>
@@ -193,6 +213,12 @@ export class SyncPlayerComponent implements OnDestroy {
   private lastCorrectionAt = 0;
   private stalledSince: number | null = null;
   private bufferingReported = false;
+  /** Avance demandée avant de repartir après un blocage (secondes). */
+  private rebufferAhead = REBUFFER_AHEAD_SECONDS;
+  /** Fin du dernier blocage signalé (pour repérer les blocages rapprochés). */
+  private lastBufferEndAt = 0;
+  /** Moment du signalement du blocage au salon. */
+  private reportedAt = 0;
 
   constructor() {
     // Le média du salon change : on demande une URL de lecture pour le nouveau.
@@ -657,6 +683,9 @@ export class SyncPlayerComponent implements OnDestroy {
     const element = this.player()?.nativeElement;
     if (!element) return;
     this.duration.set(Number.isFinite(element.duration) ? element.duration : 0);
+    if (element instanceof HTMLVideoElement && element.videoWidth > 0 && element.videoHeight > 0) {
+      this.videoRatio.set(element.videoWidth / element.videoHeight);
+    }
     this.applyVolume();
     this.apply();
   }
@@ -879,15 +908,21 @@ export class SyncPlayerComponent implements OnDestroy {
     const stalled = element.readyState < HAVE_FUTURE_DATA && !this.atEnd(element);
     // Le salon veut lire : soit il lit, soit il est en pause pour attendre quelqu'un.
     const roomWantsPlayback = !state.paused || this.waitingFor().length > 0;
-    this.buffering.set(stalled && roomWantsPlayback);
 
     if (this.bufferingReported) {
-      if (!stalled) {
+      // On ne repart qu'avec assez d'avance : le blocage reste affiché d'ici là.
+      this.buffering.set(roomWantsPlayback);
+      this.updateP2pSpeed();
+      if (stalled) return true;
+      if (this.enoughBuffered(element)) {
         this.sync.bufferEnd();
+        this.lastBufferEndAt = Date.now();
         this.resetBuffering();
+        return false;
       }
-      return stalled;
+      return true;
     }
+    this.buffering.set(stalled && roomWantsPlayback);
     if (!stalled || !roomWantsPlayback || this.needsGesture()) {
       this.stalledSince = null;
       return stalled;
@@ -895,17 +930,56 @@ export class SyncPlayerComponent implements OnDestroy {
 
     this.stalledSince ??= Date.now();
     if (Date.now() - this.stalledSince > BUFFERING_REPORT_DELAY_MS) {
-      console.debug('[SyncPlayer] Blocage signalé au salon');
+      // Blocages rapprochés : la connexion suit à peine, on demande plus d'avance.
+      this.rebufferAhead =
+        Date.now() - this.lastBufferEndAt < REBUFFER_STREAK_MS
+          ? Math.min(this.rebufferAhead * 2, REBUFFER_AHEAD_MAX_SECONDS)
+          : REBUFFER_AHEAD_SECONDS;
+      console.debug('[SyncPlayer] Blocage signalé au salon ; reprise avec', this.rebufferAhead, 's d’avance');
       this.sync.bufferStart();
       this.bufferingReported = true;
+      this.reportedAt = Date.now();
     }
     return stalled;
+  }
+
+  /**
+   * Assez d'avance pour repartir : `rebufferAhead` secondes en mémoire, ou la
+   * fin du média, ou le navigateur ne télécharge plus (il n'en prendra pas
+   * davantage), ou l'attente approche de la limite du serveur.
+   */
+  private enoughBuffered(element: HTMLMediaElement): boolean {
+    const ranges = element.buffered;
+    if (!ranges) return true;
+    const now = element.currentTime;
+    let ahead = 0;
+    for (let i = 0; i < ranges.length; i += 1) {
+      if (ranges.start(i) <= now + 0.1 && ranges.end(i) > now) ahead = Math.max(ahead, ranges.end(i) - now);
+    }
+    const duration = element.duration;
+    return (
+      ahead >= this.rebufferAhead ||
+      (Number.isFinite(duration) && now + ahead >= duration - 0.5) ||
+      element.networkState === NETWORK_IDLE ||
+      Date.now() - this.reportedAt >= REBUFFER_MAX_WAIT_MS
+    );
+  }
+
+  /** Partage direct, côté spectateur : débit reçu et débit de la vidéo, pour expliquer l'attente. */
+  private updateP2pSpeed(): void {
+    const media = this.media();
+    if (media?.source !== 'p2p' || media.owner?.id === this.session()?.participant.id) {
+      this.p2pSpeed.set(null);
+      return;
+    }
+    this.p2pSpeed.set(this.p2p.speed(media.id, media.duration ?? 0));
   }
 
   private resetBuffering(): void {
     this.stalledSince = null;
     this.bufferingReported = false;
     this.buffering.set(false);
+    this.p2pSpeed.set(null);
   }
 
   private applyVolume(): void {

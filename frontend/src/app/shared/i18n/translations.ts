@@ -73,6 +73,10 @@ export const FR = {
   'player.reconnecting': 'Reconnexion au salon…',
   'player.waitingClick': 'En attente de votre clic',
   'player.buffering': 'Mise en mémoire tampon…',
+  'player.p2pSpeed':
+    'Reçu depuis {name} : {received} Mbit/s (la vidéo en demande {needed}). Reprise dès quelques secondes d’avance.',
+  'player.p2pSpeedSlow':
+    'Reçu depuis {name} : {received} Mbit/s, la vidéo en demande {needed} : le débit montant de {name} est trop faible, la lecture s’arrêtera régulièrement pour charger.',
   'player.synced': 'Synchronisé',
   'player.syncedDrift': 'Synchronisé (écart {drift} s)',
   'player.catchingUp': 'Rattrapage…',
@@ -94,7 +98,7 @@ export const FR = {
   'player.muted': 'Son coupé',
   'player.volume': 'Volume (réglage local)',
   'player.fullscreen': 'Plein écran',
-  'player.waitingFor': 'Le salon attend {names} (mise en mémoire tampon, 10 s au plus)…',
+  'player.waitingFor': 'Le salon attend {names} (mise en mémoire tampon, 45 s au plus)…',
   'player.loading': 'Chargement du média…',
   'player.empty': 'Choisissez un média ci-dessous : il sera lu pour tout le salon.',
   'player.retry': 'Réessayer',
@@ -306,6 +310,9 @@ export const EN: Record<TranslationKey, string> = {
   'player.reconnecting': 'Reconnecting to the room…',
   'player.waitingClick': 'Waiting for your click',
   'player.buffering': 'Buffering…',
+  'player.p2pSpeed': 'Receiving from {name}: {received} Mbit/s (the video needs {needed}). Resuming once a few seconds are loaded.',
+  'player.p2pSpeedSlow':
+    'Receiving from {name}: {received} Mbit/s, the video needs {needed}: {name}’s upload speed is too low, playback will keep pausing to load.',
   'player.synced': 'In sync',
   'player.syncedDrift': 'In sync (offset {drift} s)',
   'player.catchingUp': 'Catching up…',
@@ -327,7 +334,7 @@ export const EN: Record<TranslationKey, string> = {
   'player.muted': 'Muted',
   'player.volume': 'Volume (only for you)',
   'player.fullscreen': 'Full screen',
-  'player.waitingFor': 'The room is waiting for {names} (buffering, 10 s at most)…',
+  'player.waitingFor': 'The room is waiting for {names} (buffering, 45 s at most)…',
   'player.loading': 'Loading the media…',
   'player.empty': 'Pick a media below: it will play for the whole room.',
   'player.retry': 'Retry',
