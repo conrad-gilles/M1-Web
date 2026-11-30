@@ -669,6 +669,66 @@ describe('SyncPlayerComponent', () => {
       expect(p2p.forget).toHaveBeenCalledWith('alex');
     });
 
+    describe('dossier partagé en direct, côté celui qui partage', () => {
+      const inFolder = (path: string): Media => ({
+        ...p2pMedia('sam'),
+        id: `p-${path}`,
+        folder: 'Ma série',
+        originalName: path,
+        title: path,
+      });
+      const folderFile = (relativePath: string) => {
+        const file = new File(['x'], relativePath.split('/').pop()!, { type: 'video/mp4' });
+        Object.defineProperty(file, 'webkitRelativePath', { value: relativePath });
+        return file;
+      };
+      let localFiles: LocalFilesService;
+
+      beforeEach(() => {
+        localFiles = TestBed.inject(LocalFilesService);
+        vi.spyOn(localFiles, 'fromFolder').mockImplementation(async (media) => ({
+          status: 'found',
+          chosen: { file: new File(['x'], media.originalName), info: { duration: 8, kind: 'video' } },
+        }));
+      });
+
+      it('dossier déjà choisi pendant la session : le fichier joué est repris et partagé, sans rien demander', async () => {
+        localFiles.rememberFolder('Ma série', [{ path: 'ep02.mp4', file: new File(['x'], 'ep02.mp4') }]);
+        receive(playback({ mediaId: 'p-ep02.mp4' }));
+        http.expectOne('/api/media/p-ep02.mp4/url').flush({ url: null, expiresAt: null, media: inFolder('ep02.mp4') });
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+
+        expect(p2p.sharedFile('p-ep02.mp4')?.name).toBe('ep02.mp4');
+        expect(host().querySelector('video')?.getAttribute('src')).toBe('blob:mon-fichier');
+        expect(host().querySelector('.local-pick')).toBeNull();
+      });
+
+      it('page rechargée : rechoisir le dossier repartage tous ses fichiers, pas seulement celui joué', async () => {
+        receive(playback({ mediaId: 'p-ep02.mp4' }));
+        http.expectOne('/api/media/p-ep02.mp4/url').flush({ url: null, expiresAt: null, media: inFolder('ep02.mp4') });
+        fixture.detectChanges();
+        expect(host().querySelector('.local-pick input[webkitdirectory]')).not.toBeNull();
+
+        const pending = component.chooseLocalFolder({
+          target: { files: [folderFile('Ma série/ep01.mp4'), folderFile('Ma série/ep02.mp4')], value: 'x' },
+        } as unknown as Event);
+        (await vi.waitFor(() => http.expectOne((req) => req.url === '/api/media/folder'))).flush([
+          inFolder('ep01.mp4'),
+          inFolder('ep02.mp4'),
+          { ...inFolder('autre.mp4'), owner: { id: 'alex', name: 'Alex' } }, // pas à moi
+        ]);
+        await pending;
+        fixture.detectChanges();
+
+        expect(p2p.sharedFile('p-ep01.mp4')?.name).toBe('ep01.mp4');
+        expect(p2p.sharedFile('p-ep02.mp4')?.name).toBe('ep02.mp4');
+        expect(p2p.sharedFile('p-autre.mp4')).toBeUndefined();
+        expect(host().querySelector('video')?.getAttribute('src')).toBe('blob:mon-fichier');
+      });
+    });
+
     describe('qualité adaptée (diffusion de ce que joue le lecteur de celui qui partage)', () => {
       const stream = { id: 'flux' } as unknown as MediaStream;
       let watchLive: ReturnType<typeof vi.spyOn>;

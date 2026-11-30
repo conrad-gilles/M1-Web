@@ -58,11 +58,17 @@ export interface FolderMatch {
   added: ProbedFile[];
 }
 
-/** Compare les fichiers d'un dossier choisi aux médias locaux du même dossier dans le salon. */
-export function matchFolder(roomItems: Media[], files: ProbedFile[]): FolderMatch {
-  const byPath = new Map(
-    roomItems.filter((media) => media.source === 'local').map((media) => [media.originalName, media]),
-  );
+/**
+ * Compare les fichiers d'un dossier choisi aux médias du même dossier dans le
+ * salon : par défaut ses médias locaux ; `keep` choisit d'autres médias (les
+ * partages directs de ce participant, pour repartager un dossier).
+ */
+export function matchFolder(
+  roomItems: Media[],
+  files: ProbedFile[],
+  keep: (media: Media) => boolean = (media) => media.source === 'local',
+): FolderMatch {
+  const byPath = new Map(roomItems.filter(keep).map((media) => [media.originalName, media]));
   const result: FolderMatch = { linked: [], mismatched: [], added: [] };
   for (const file of files) {
     const media = byPath.get(file.path);

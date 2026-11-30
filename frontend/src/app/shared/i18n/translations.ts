@@ -243,6 +243,11 @@ export const FR = {
   'p2p.adding': 'Partage…',
   'p2p.success': '« {title} » est partagé en direct depuis votre appareil.',
   'p2p.failed': 'Impossible de partager ce fichier.',
+  'p2p.folderTitle': 'Ou un dossier entier',
+  'p2p.folderHint':
+    'Tous les fichiers audio et vidéo du dossier (sous-dossiers compris) sont partagés en direct, sans rien envoyer. Après un rechargement de la page, choisissez de nouveau le dossier.',
+  'p2p.folderDone': 'Dossier « {folder} » : {shared} fichier(s) partagé(s) en direct, dont {added} ajouté(s) au salon.',
+  'p2p.folderFailed': 'Impossible de partager ce dossier.',
   'library.p2pBadge': 'Partagé en direct par {name}',
   'player.p2pConnecting': 'Connexion directe à {name}…',
   'player.p2pOffline': '{name} n’est pas connecté : le fichier qu’il partage n’est pas disponible.',
@@ -481,6 +486,11 @@ export const EN: Record<TranslationKey, string> = {
   'p2p.adding': 'Sharing…',
   'p2p.success': '“{title}” is shared live from your device.',
   'p2p.failed': 'Could not share this file.',
+  'p2p.folderTitle': 'Or a whole folder',
+  'p2p.folderHint':
+    'Every audio and video file in the folder (subfolders included) is shared live, nothing is uploaded. After reloading the page, pick the folder again.',
+  'p2p.folderDone': 'Folder “{folder}”: {shared} file(s) shared live, {added} of them added to the room.',
+  'p2p.folderFailed': 'Could not share this folder.',
   'library.p2pBadge': 'Shared live by {name}',
   'player.p2pConnecting': 'Connecting directly to {name}…',
   'player.p2pOffline': '{name} is not connected: the file they share is not available.',

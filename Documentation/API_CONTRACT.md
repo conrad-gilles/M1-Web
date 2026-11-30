@@ -29,6 +29,7 @@ propre copie.
 | POST | `/media/local` | jeton de salon | JSON : `{title, duration, kind, originalName?, mimeType?, size?}` | `201 Media` (`source: "local"`) |
 | POST | `/media/p2p` | jeton de salon | JSON : comme `/media/local` | `201 Media` (`source: "p2p"`, `owner` : le participant du jeton) |
 | POST | `/media/local-folder` | jeton de salon | JSON : `{folder, items: [{originalName, duration, kind, title?, mimeType?, size?}]}` | `201 Media[]` |
+| POST | `/media/p2p-folder` | jeton de salon | JSON : comme `/media/local-folder` | `201 Media[]` (`source: "p2p"`, `owner` : le participant du jeton, `folder`) |
 | GET | `/media/folder?name=…` | jeton de salon | - | `200 Media[]` (médias du dossier, triés par chemin) |
 | GET | `/media/:id/download` | jeton de salon | - | `200 { url, expiresAt }` : URL de téléchargement (pièce jointe nommée) |
 | GET | `/media/:id/url` | jeton de salon | - | `200 MediaUrl` |

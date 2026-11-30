@@ -225,18 +225,21 @@ export function mediaRoutes({ storage }) {
   });
 
   /**
-   * Déclare les fichiers d'un dossier local (rien n'est envoyé). Corps JSON :
+   * Déclare tous les fichiers d'un dossier (rien n'est envoyé). Corps JSON :
    * { folder, items: [{ title?, originalName, duration, kind, mimeType?, size? }] }
-   * où `originalName` est le chemin du fichier dans le dossier. Un autre
-   * participant y accède en choisissant un dossier de même nom : chaque
-   * fichier de même chemin et de même durée devient lisible pour lui.
+   * où `originalName` est le chemin du fichier dans le dossier.
+   * - `local` : un autre participant y accède en choisissant un dossier de même
+   *   nom ; chaque fichier de même chemin et de même durée devient lisible.
+   * - `p2p` : le participant du jeton partage tout le dossier en direct
+   *   (comme /p2p, fichier par fichier).
    */
-  router.post("/local-folder", roomAuth, async (req, res, next) => {
+  const declareFolder = (source) => async (req, res, next) => {
+    const label = source === "p2p" ? "Dossier partagé en direct" : "Dossier local";
     try {
       const folder = folderName(req.body?.folder);
       const items = req.body?.items;
       const invalid = (message) => {
-        console.warn(`[media] Dossier local refusé dans le salon ${req.room.id} : ${message}`);
+        console.warn(`[media] ${label} refusé dans le salon ${req.room.id} : ${message}`);
         return res.status(400).json({ message });
       };
       if (!folder) return invalid("Nom du dossier requis (200 caractères maximum)");
@@ -251,18 +254,22 @@ export function mediaRoutes({ storage }) {
         const checked = localMedia({ ...item, title });
         if (checked.error) return invalid(`${item?.originalName ?? "?"} : ${checked.error}`);
         if (!checked.value.originalName) return invalid("Chemin du fichier requis dans le dossier");
-        documents.push({ roomId: req.room.id, ...checked.value, folder });
+        const owner = source === "p2p" ? { ownerId: req.participant.id, ownerName: req.participant.name } : {};
+        documents.push({ roomId: req.room.id, ...checked.value, source, ...owner, folder });
       }
 
       const created = await Media.insertMany(documents);
-      console.log(`[media] Dossier local « ${folder} » déclaré : ${created.length} fichier(s)`);
+      console.log(`[media] ${label} « ${folder} » déclaré : ${created.length} fichier(s)`);
       roomEvents.emit("media:changed", req.room.id);
       res.status(201).json(created.map((media) => media.toPublic()));
     } catch (error) {
-      console.error("[media] Erreur pendant la déclaration du dossier local", error);
+      console.error(`[media] Erreur pendant la déclaration : ${label}`, error);
       next(error);
     }
-  });
+  };
+
+  router.post("/local-folder", roomAuth, declareFolder("local"));
+  router.post("/p2p-folder", roomAuth, declareFolder("p2p"));
 
   /** Tous les médias d'un dossier du salon (pour qu'un participant y relie le sien). */
   router.get("/folder", roomAuth, async (req, res, next) => {

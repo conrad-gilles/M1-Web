@@ -68,6 +68,49 @@ test("partage direct : pas d'URL de lecture ni de téléchargement côté serveu
   );
 });
 
+const SHARED_FOLDER = {
+  folder: "Ma série",
+  items: [
+    { originalName: "Saison 1/ep01.mkv", duration: 1490.7, kind: "video", size: 9e8 },
+    { originalName: "Saison 1/ep02.mkv", duration: 1500.2, kind: "video", size: 9e8, title: "Le final" },
+  ],
+};
+
+test("dossier partagé en direct : chaque fichier est un partage direct du participant, avec le dossier", async () => {
+  const host = await t.createRoom("Alex");
+
+  const r = await t.json("POST", "/api/media/p2p-folder", { token: host.token, body: SHARED_FOLDER });
+  const body = await r.json();
+
+  assert.equal(r.status, 201);
+  assert.deepEqual(
+    body.map(({ source, folder, originalName, title, owner }) => ({ source, folder, originalName, title, owner })),
+    [
+      { source: "p2p", folder: "Ma série", originalName: "Saison 1/ep01.mkv", title: "ep01.mkv", owner: { id: host.participant.id, name: "Alex" } },
+      { source: "p2p", folder: "Ma série", originalName: "Saison 1/ep02.mkv", title: "Le final", owner: { id: host.participant.id, name: "Alex" } },
+    ],
+  );
+  assert.deepEqual(t.storedFiles(), []);
+  // Le dossier se relit comme un dossier local (pour repartager après un rechargement).
+  const folder = await (await t.json("GET", "/api/media/folder?name=Ma%20s%C3%A9rie", { token: host.token })).json();
+  assert.equal(folder.length, 2);
+});
+
+test("dossier partagé en direct : mêmes vérifications que le dossier local (400, rien gardé), jeton requis (401)", async () => {
+  const { token } = await t.createRoom();
+
+  const bad = await t.json("POST", "/api/media/p2p-folder", {
+    token,
+    body: { ...SHARED_FOLDER, items: [{ originalName: "cassé.mkv", duration: 0, kind: "video" }] },
+  });
+  assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).message, "cassé.mkv : Durée du média requise (nombre de secondes positif)");
+  const noName = await t.json("POST", "/api/media/p2p-folder", { token, body: { ...SHARED_FOLDER, folder: " " } });
+  assert.equal(noName.status, 400);
+  assert.equal((await t.json("POST", "/api/media/p2p-folder", { body: SHARED_FOLDER })).status, 401);
+  assert.equal(t.db.all(Media).length, 0);
+});
+
 test("signalisation WebRTC : relayée au seul participant visé, avec l'expéditeur", async () => {
   const alex = await t.createRoom("Alex");
   const sam = await t.joinRoom(alex.room.code, "Sam");

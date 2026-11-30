@@ -1,3 +1,4 @@
+import { firstValueFrom } from 'rxjs';
 import {
   Component,
   ElementRef,
@@ -405,6 +406,7 @@ export class SyncPlayerComponent implements OnDestroy {
     if (media.owner?.id === this.session()?.participant.id) {
       const file = this.p2p.sharedFile(media.id);
       if (file) this.useLocalFile({ file, info: { duration: media.duration ?? 0, kind: media.kind } });
+      else if (media.folder && this.localFiles.hasFolder(media.folder)) void this.lookInFolder(media);
       else this.p2pStatus.set('reshare');
       return;
     }
@@ -508,7 +510,27 @@ export class SyncPlayerComponent implements OnDestroy {
       return;
     }
     this.localFiles.rememberFolder(chosen.folder, chosen.files);
+    if (media.source === 'p2p') await this.reshareFolder(media.folder);
     await this.lookInFolder(media);
+  }
+
+  /**
+   * Celui qui partage un dossier en direct le rechoisit (page rechargée) :
+   * chaque fichier qu'il partageait est de nouveau disponible pour les autres,
+   * pas seulement celui que joue le salon.
+   */
+  private async reshareFolder(folder: string): Promise<void> {
+    const me = this.session()?.participant.id;
+    try {
+      const items = await firstValueFrom(this.mediaService.folder(folder));
+      for (const item of items) {
+        if (item.source !== 'p2p' || item.owner?.id !== me || this.p2p.sharedFile(item.id)) continue;
+        const found = await this.localFiles.fromFolder(item);
+        if (found.status === 'found') this.p2p.share(item.id, found.chosen.file);
+      }
+    } catch (error) {
+      console.warn('[SyncPlayer] Dossier partagé en direct : reprise incomplète', error);
+    }
   }
 
   /** Même chemin, même durée : la copie du dossier est lue, sinon on explique pourquoi. */
@@ -519,6 +541,10 @@ export class SyncPlayerComponent implements OnDestroy {
       if (this.media()?.id !== media.id) return; // le salon a changé de média entre-temps
       if (found.status === 'found') {
         this.localError.set('');
+        if (media.source === 'p2p') {
+          this.p2p.share(media.id, found.chosen.file);
+          this.p2pStatus.set('idle');
+        }
         this.useLocalFile(found.chosen);
       } else if (found.status === 'missing') {
         this.localError.set(this.t('player.folderMissing', { folder: media.folder ?? '', path: media.originalName }));

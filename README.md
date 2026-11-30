@@ -169,6 +169,13 @@ elle se met en pause pour charger (environ 2 à 3 Mbit/s pour un film 1080p
 courant). Vérifié entre deux Chromium, de Firefox vers Chromium et entre deux
 Firefox (vidéo 1080p de 50 Mo, envoi limité à 60 Ko/s puis à 1,5 Mo/s).
 
+**Dossier entier.** Le même onglet partage aussi tout un dossier : chaque
+fichier audio ou vidéo (sous-dossiers compris) devient un partage direct du
+salon, sans rien envoyer ; les autres peuvent en lire n'importe lequel. Après
+un rechargement de la page, il suffit de choisir de nouveau le dossier (dans
+l'onglet ou dans le lecteur) : tous ses fichiers sont de nouveau partagés, sans
+doublon dans le salon.
+
 **Qualité : Originale ou Adaptée.** Chaque spectateur choisit au-dessus du
 lecteur (choix retenu ; le lecteur propose « Adaptée » quand le débit ne suit
 pas) :

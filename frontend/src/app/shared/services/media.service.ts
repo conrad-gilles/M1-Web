@@ -43,6 +43,11 @@ export class MediaService {
     return this.http.post<Media[]>('/api/media/local-folder', { folder, items });
   }
 
+  /** Partage en direct tous les fichiers d'un dossier (métadonnées seulement). */
+  declareP2pFolder(folder: string, items: LocalFolderItem[]) {
+    return this.http.post<Media[]>('/api/media/p2p-folder', { folder, items });
+  }
+
   /** Tous les médias d'un dossier du salon. */
   folder(name: string) {
     return this.http.get<Media[]>('/api/media/folder', { params: { name } });

@@ -16,7 +16,7 @@ async function shareLive(page, title) {
   await openTab(page, "En direct (P2P)");
   const card = p2pCard(page);
   await card.getByRole("textbox", { name: "Titre" }).fill(title);
-  await card.locator('input[type="file"]').setInputFiles(CLIP);
+  await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(CLIP);
   await expect(card.getByText(/Durée : 0:08 \(vidéo\)/)).toBeVisible();
   await card.getByRole("button", { name: "Partager", exact: true }).click();
   await expect(card.getByText("est partagé en direct depuis votre appareil")).toBeVisible();
@@ -74,6 +74,32 @@ test("qualité adaptée : Sam voit ce que joue le lecteur d'Alex et pilote tout 
   expect(await sam.evaluate(() => document.querySelector("app-sync-player video").currentSrc)).toContain("/p2p-stream/");
   await expect.poll(async () => (await player(sam)).time).toBeGreaterThan(4.9);
   expect((await player(page)).paused).toBe(true);
+
+  expect(uploads).toEqual([]);
+});
+
+test("dossier entier partagé en direct : Sam lit n'importe quel fichier du dossier d'Alex", async ({ page, browser }) => {
+  const uploads = watchUploads(page);
+  const code = await createRoom(page, "Alex");
+  const sam = await newPerson(browser);
+  uploads.push(...watchUploads(sam));
+  await joinRoom(sam, code, "Sam");
+
+  await openTab(page, "En direct (P2P)");
+  const card = p2pCard(page);
+  await card.locator("input[webkitdirectory]").setInputFiles(path.resolve(import.meta.dirname, "../fixtures/dossiers/alex/Ma série"));
+  await expect(card.getByText("Dossier « Ma série » : 2 fichier(s) partagé(s) en direct")).toBeVisible();
+
+  const ep02 = sam.locator(".media-card", { hasText: "ep02.mp4" });
+  await expect(ep02).toContainText("Partagé en direct par Alex");
+  await expect(sam.locator(".media-card", { hasText: "ep01.mp4" })).toContainText("Partagé en direct par Alex");
+
+  // Sam choisit le deuxième fichier : il vient directement du navigateur d'Alex.
+  await ep02.locator(".media-actions button", { hasText: "▶" }).click();
+  await Promise.all([readyVideo(page), readyVideo(sam)]);
+  expect(await sam.evaluate(() => document.querySelector("app-sync-player video").currentSrc)).toContain("/p2p-stream/");
+  expect(await sam.evaluate(() => document.querySelector("app-sync-player video").duration)).toBeCloseTo(5, 0);
+  await expect.poll(async () => (await player(sam)).time).toBeGreaterThan(1);
 
   expect(uploads).toEqual([]);
 });
