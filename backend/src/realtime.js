@@ -109,18 +109,22 @@ export function attachRealtime(httpServer, { now = Date.now } = {}) {
       try {
         if (!stillAllowed()) return reply({ ok: false, message: "Salon fermé ou jeton invalide" });
 
+        let options = {};
         if (command?.type === "load") {
           // Le média doit exister et appartenir à ce salon.
           const known =
             mongoose.isValidObjectId(command.mediaId) &&
-            (await Media.findOne({ _id: command.mediaId, roomId }).select("_id").lean());
+            (await Media.findOne({ _id: command.mediaId, roomId }).select("_id source").lean());
           if (!known) {
             console.warn(`[sync] Média refusé dans le salon ${roomId}`);
             return reply({ ok: false, message: "Média inconnu" });
           }
+          // Un média local reste en pause : chacun doit d'abord choisir sa copie.
+          if (known.source === "local") command = { ...command, autoplay: false };
+          options = { connected: presence.list(roomId) };
         }
 
-        const result = hub.sync.command(participant, command);
+        const result = hub.sync.command(participant, command, options);
         if (!result.ok) console.warn(`[sync] Commande refusée : ${result.message}`);
         reply(result);
         void touch(roomId, hub);

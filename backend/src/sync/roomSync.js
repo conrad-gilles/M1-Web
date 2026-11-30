@@ -61,13 +61,19 @@ export class RoomSync {
    * Applique une commande d'un participant. Renvoie `{ ok: true }`, ou
    * `{ ok: false, message }` si la commande est invalide.
    */
-  command(participant, command) {
+  command(participant, command, { connected = [] } = {}) {
     const type = command?.type;
 
     if (type === "load") {
       this.clearWaiting();
       this.excluded.clear();
       this.playback = loadMedia(String(command.mediaId), this.now(), this.nextVersion());
+      // Lancement automatique : le salon attend que chaque participant connecté
+      // ait chargé le média (buffer:end), 10 s au plus chacun, puis démarre.
+      if (command.autoplay === true && connected.length > 0) {
+        this.resumeWhenReady = true;
+        for (const { id, name } of connected) this.wait(id, name);
+      }
       return this.changed("load", participant);
     }
 
@@ -140,9 +146,7 @@ export class RoomSync {
       this.resumeWhenReady = true;
     }
 
-    const timer = this.setTimer(() => this.bufferTimedOut(participant.id), BUFFER_TIMEOUT_MS);
-    timer?.unref?.();
-    this.waiting.set(participant.id, { name: participant.name, timer });
+    this.wait(participant.id, participant.name);
     this.changed("buffering", participant);
   }
 
@@ -184,6 +188,14 @@ export class RoomSync {
   }
 
   // --- Détails internes --------------------------------------------------
+
+  /** Le salon attend ce participant, 10 s au plus. */
+  wait(participantId, name) {
+    if (this.waiting.has(participantId)) return;
+    const timer = this.setTimer(() => this.bufferTimedOut(participantId), BUFFER_TIMEOUT_MS);
+    timer?.unref?.();
+    this.waiting.set(participantId, { name, timer });
+  }
 
   bufferTimedOut(participantId) {
     if (!this.waiting.has(participantId)) return;

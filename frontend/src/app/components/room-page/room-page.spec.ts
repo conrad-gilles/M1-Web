@@ -294,8 +294,18 @@ describe('RoomPageComponent', () => {
 
       component.play(media('a'));
 
-      expect(socket.sent('playback:command')[0][0]).toEqual({ type: 'load', mediaId: 'a' });
+      // Lancé pour tout le salon dès que chacun l'a chargé.
+      expect(socket.sent('playback:command')[0][0]).toEqual({ type: 'load', mediaId: 'a', autoplay: true });
       // http.verify() (afterEach) garantit qu'aucune URL de lecture n'est demandée ici
+    });
+
+    it('un média local est chargé en pause : chacun doit d’abord choisir sa copie', () => {
+      create();
+      goOnline();
+
+      component.play({ ...media('a'), source: 'local', duration: 120 });
+
+      expect(socket.sent('playback:command')[0][0]).toEqual({ type: 'load', mediaId: 'a', autoplay: false });
     });
 
     it('affiche le refus du serveur quand le média ne peut pas être chargé', async () => {

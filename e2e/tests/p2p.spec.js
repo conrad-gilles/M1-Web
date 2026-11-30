@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { createRoom, gap, joinRoom, newPerson, openTab, player, playButton, seekTo } from "./helpers.js";
+import { createRoom, gap, joinRoom, newPerson, openTab, player, seekTo } from "./helpers.js";
 
 /*
  * Partage direct (P2P) : Alex garde le fichier sur son appareil, Sam le reçoit
@@ -55,7 +55,7 @@ test("Sam lit en direct le fichier d'Alex, synchronisé, sans rien envoyer au se
   expect(await sam.evaluate(() => document.querySelector("app-sync-player video").currentSrc)).toContain("/p2p-stream/");
   expect(await sam.evaluate(() => document.querySelector("app-sync-player video").duration)).toBeGreaterThan(7.5);
 
-  await playButton(sam).click();
+  // Lancement automatique dès que les deux ont chargé (Sam, par la connexion directe).
   await expect.poll(async () => (await player(page)).time).toBeGreaterThan(1.5);
   expect((await player(sam)).paused).toBe(false);
   expect(await gap(page, sam)).toBeLessThan(0.5);

@@ -35,7 +35,10 @@ test("deux participants discutent en temps réel ; un arrivant voit l'historique
   await expect(bubbles(lou).nth(0)).toContainText("On lance le film ?");
 });
 
-test("en plein écran, un message apparaît par-dessus la vidéo puis s'efface", async ({ page, browser }) => {
+test("en plein écran : la discussion est à côté de la vidéo, on peut y écrire ; masquée, les messages passent par-dessus", async ({
+  page,
+  browser,
+}) => {
   const code = await createRoom(page, "Alex");
   const sam = await newPerson(browser);
   await joinRoom(sam, code, "Sam");
@@ -48,11 +51,23 @@ test("en plein écran, un message apparaît par-dessus la vidéo puis s'efface",
   await page.getByRole("button", { name: "Plein écran" }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className)).toContain("stage");
 
+  // La discussion est dans le cadre en plein écran : Alex lit et répond sans en sortir.
+  const panel = page.locator(".stage app-chat");
+  await expect(panel).toBeVisible();
   await chat(sam).getByRole("textbox").fill("Regarde cette scène !");
   await chat(sam).getByRole("textbox").press("Enter");
+  await expect(panel.locator(".messages li")).toContainText(["Regarde cette scène !"]);
+  await panel.getByRole("textbox").fill("Énorme !");
+  await panel.getByRole("textbox").press("Enter");
+  await expect(bubbles(sam).last()).toContainText("Énorme !");
 
+  // Discussion masquée : le message suivant passe quelques secondes par-dessus la vidéo.
+  await page.locator(".stage .controls").getByRole("button", { name: "Discussion" }).click();
+  await expect(panel).toHaveCount(0);
+  await chat(sam).getByRole("textbox").fill("Et celle-là !");
+  await chat(sam).getByRole("textbox").press("Enter");
   const toast = page.locator(".stage .chat-toast");
-  await expect(toast).toHaveText("Sam Regarde cette scène !");
+  await expect(toast).toHaveText("Sam Et celle-là !");
   await expect(toast).toBeHidden({ timeout: 9000 });
 });
 

@@ -27,6 +27,11 @@
   --badge-bg: #1e2a5c;
   --badge-fg: #ffffff;
   --danger: #b3261e;
+  /* Lecteur vidéo : toujours sombre, dans les deux thèmes (cadre de l'image,
+     contrôles et messages par-dessus la vidéo en plein écran). */
+  --video-bg: #000000;
+  --overlay-bg: rgba(0, 0, 0, 0.72);
+  --overlay-fg: #ffffff;
   color-scheme: light;
 }
 
@@ -54,6 +59,11 @@
   --badge-bg: #c7d0ff;
   --badge-fg: #141a33;
   --danger: #ff8a80;
+  /* Lecteur vidéo : toujours sombre, dans les deux thèmes (cadre de l'image,
+     contrôles et messages par-dessus la vidéo en plein écran). */
+  --video-bg: #000000;
+  --overlay-bg: rgba(0, 0, 0, 0.72);
+  --overlay-fg: #ffffff;
   color-scheme: dark;
 }
 

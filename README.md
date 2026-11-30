@@ -95,11 +95,18 @@ direct, le lecteur affiche alors le débit reçu et celui que demande la vidéo.
 
 ### Lecteur
 
-Le lecteur du salon affiche les contrôles habituels du navigateur, y compris
-en plein écran : lecture, pause, barre de temps, clavier (espace, flèches) et
-touches multimédia pilotent **tout le salon**. Les boutons de la page (±10 s,
-lecture, volume, plein écran) restent disponibles. Le volume reste propre à
-chaque participant.
+Choisir un média le **lance pour tout le salon** dès que chacun l'a chargé
+(45 s d'attente au plus par participant). Un média local reste en pause :
+chacun doit d'abord choisir sa copie.
+
+Le lecteur a **un seul jeu de contrôles**, le même en plein écran : ±10 s,
+lecture / pause, barre de temps, volume, plein écran. Un clic sur l'image met
+en pause ou relance, un double-clic passe en plein écran. Au clavier (sur la
+vidéo) : espace ou K pour lecture / pause, flèches pour ±10 s, F pour le plein
+écran. Les touches multimédia et le casque fonctionnent aussi. Tout cela pilote
+**tout le salon** ; le volume reste propre à chaque participant. En plein
+écran, les contrôles passent par-dessus le bas de la vidéo et se cachent après
+3 s sans bouger la souris pendant la lecture.
 
 ### Discussion
 
@@ -107,11 +114,10 @@ La carte **« Discussion »** du salon permet d'écrire aux autres participants
 en temps réel (Entrée pour envoyer). Un arrivant voit les 200 derniers
 messages ; la discussion est gardée en mémoire par le serveur (vidée à son
 redémarrage). 500 caractères au plus par message, 5 messages en 5 s au plus.
-**En plein écran**, un message des autres apparaît quelques secondes en haut à
-droite de la vidéo puis s'efface. Avec le bouton « Plein écran » de la page
-ou un double-clic, c'est une bulle par-dessus l'image ; avec le bouton plein
-écran natif du navigateur (seule la vidéo est alors en plein écran), le
-message s'affiche comme un sous-titre.
+**En plein écran**, la discussion s'affiche à droite de la vidéo : on y lit
+et on y écrit sans quitter le plein écran. Le bouton « Discussion » des
+contrôles la masque ; les messages des autres apparaissent alors quelques
+secondes en haut à droite de la vidéo, puis s'effacent.
 
 ### Mode clair / sombre
 

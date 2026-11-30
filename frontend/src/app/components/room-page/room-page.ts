@@ -201,10 +201,13 @@ export class RoomPageComponent implements OnDestroy {
 
   /**
    * Un média est choisi dans la liste : on demande au serveur de le charger
-   * pour tout le salon. Le lecteur ne change que lorsque l'état revient.
+   * pour tout le salon et de le lancer dès que chacun l'a chargé (sauf un
+   * média local : chacun doit d'abord choisir sa copie). Le lecteur ne change
+   * que lorsque l'état revient.
    */
   play(media: Media): void {
-    void this.sync.send({ type: 'load', mediaId: media.id }).then((result) => {
+    const command = { type: 'load' as const, mediaId: media.id, autoplay: media.source !== 'local' };
+    void this.sync.send(command).then((result) => {
       if (!result.ok) this.notify(result.message ? this.server(result.message) : this.t('room.playFailed'));
     });
   }

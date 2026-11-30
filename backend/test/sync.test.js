@@ -326,6 +326,60 @@ test("changer de média annule l'attente en cours", () => {
   assert.equal(room.pendingTimers(), 0);
 });
 
+test("lancement automatique : le salon attend que chacun ait chargé le média, puis démarre", () => {
+  const room = createRoom();
+  room.sync.command(ALEX, { type: "load", mediaId: MEDIA, autoplay: true }, { connected: [ALEX, SAM] });
+
+  assert.equal(room.last().action, "load");
+  assert.equal(room.sync.playback.paused, true);
+  assert.deepEqual(room.last().waitingFor.map((p) => p.name), ["Alex", "Sam"]);
+
+  room.sync.bufferEnd(ALEX);
+  assert.equal(room.sync.playback.paused, true); // Sam charge encore
+  assert.deepEqual(room.last().waitingFor.map((p) => p.name), ["Sam"]);
+
+  room.advance(1500);
+  room.sync.bufferEnd(SAM);
+  assert.equal(room.last().action, "resume");
+  assert.equal(room.sync.playback.paused, false);
+  assert.equal(room.position(), 0); // départ au début, pour tout le monde
+  assert.equal(room.pendingTimers(), 0);
+});
+
+test("lancement automatique : un participant trop lent ne retient pas le salon au-delà de la limite", () => {
+  const room = createRoom();
+  room.sync.command(ALEX, { type: "load", mediaId: MEDIA, autoplay: true }, { connected: [ALEX, SAM] });
+  room.sync.bufferEnd(ALEX);
+
+  room.advance(BUFFER_TIMEOUT_MS);
+
+  assert.equal(room.last().action, "resume");
+  assert.equal(room.sync.playback.paused, false);
+});
+
+test("lancement automatique : une pause pendant le chargement l'annule", () => {
+  const room = createRoom();
+  room.sync.command(ALEX, { type: "load", mediaId: MEDIA, autoplay: true }, { connected: [ALEX, SAM] });
+
+  room.sync.command(SAM, { type: "pause" });
+  room.sync.bufferEnd(ALEX);
+  room.sync.bufferEnd(SAM);
+  room.advance(BUFFER_TIMEOUT_MS);
+
+  assert.equal(room.sync.playback.paused, true);
+  assert.equal(room.pendingTimers(), 0);
+});
+
+test("chargement sans lancement automatique : en pause, personne n'est attendu", () => {
+  const room = createRoom();
+  room.sync.command(ALEX, { type: "load", mediaId: MEDIA }, { connected: [ALEX, SAM] });
+  room.sync.command(ALEX, { type: "load", mediaId: MEDIA, autoplay: "oui" }, { connected: [ALEX, SAM] });
+
+  assert.equal(room.sync.playback.paused, true);
+  assert.deepEqual(room.last().waitingFor, []);
+  assert.equal(room.pendingTimers(), 0);
+});
+
 test("média supprimé : le lecteur du salon se vide, les autres médias ne sont pas touchés", () => {
   const room = playingRoom();
 

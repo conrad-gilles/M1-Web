@@ -23,7 +23,8 @@ const layout = (page) =>
       scroll: { width: doc.scrollWidth, height: doc.scrollHeight },
       bar: box(".room-bar"),
       player: box("app-sync-player .player"),
-      stage: video ? box("app-sync-player .stage") : null,
+      // L'image seule : nos contrôles sont sous la vidéo, dans le même cadre.
+      stage: video ? box("app-sync-player .stage video") : null,
       videoRatio: video ? video.videoWidth / video.videoHeight : null,
       chat: box("app-chat .chat"),
       add: box(".add-panel"),
@@ -54,7 +55,7 @@ for (const viewport of [
     }
     expect(zones.chat.left).toBeGreaterThanOrEqual(zones.player.right - 1);
     expect(Math.abs(zones.chat.height - zones.player.height)).toBeLessThanOrEqual(2);
-    // Le cadre a les proportions de la vidéo : la barre du lecteur a la largeur de l'image.
+    // L'image a les proportions de la vidéo : pas de bandes noires.
     expect(Math.abs(zones.stage.width / zones.stage.height - zones.videoRatio)).toBeLessThan(0.02);
     // Vidéo au plus à la moitié de la hauteur de la fenêtre.
     expect(zones.stage.height).toBeLessThanOrEqual(zones.viewport.height * 0.5 + 1);

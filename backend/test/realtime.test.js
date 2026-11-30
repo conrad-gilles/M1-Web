@@ -202,6 +202,42 @@ test("buffering : le salon attend le participant bloqué puis reprend", async ()
   assert.deepEqual([state.action, state.playback.paused, state.waitingFor], ["resume", false, []]);
 });
 
+test("lancement automatique : la lecture démarre quand tous les participants connectés ont chargé", async () => {
+  const { media, alex, sam } = await roomWithTwoPeople();
+  const loaded = sam.next("playback:state");
+  assert.deepEqual(await alex.command({ type: "load", mediaId: media.id, autoplay: true }), { ok: true });
+
+  let state = await loaded;
+  assert.deepEqual([state.action, state.playback.paused], ["load", true]);
+  assert.deepEqual(state.waitingFor.map((p) => p.name).sort(), ["Alex", "Sam"]);
+
+  let seen = sam.next("playback:state");
+  alex.emit("buffer:end");
+  state = await seen;
+  assert.deepEqual(state.waitingFor.map((p) => p.name), ["Sam"]);
+
+  seen = alex.next("playback:state");
+  sam.emit("buffer:end");
+  state = await seen;
+  assert.deepEqual([state.action, state.playback.paused], ["resume", false]);
+});
+
+test("lancement automatique ignoré pour un média local : chacun doit d'abord choisir sa copie", async () => {
+  const { host, alex } = await roomWithTwoPeople();
+  const local = await (
+    await t.json("POST", "/api/media/local", {
+      token: host.token,
+      body: { title: "Film", duration: 5400, kind: "video", originalName: "film.mkv", size: 1e9 },
+    })
+  ).json();
+
+  const loaded = alex.next("playback:state");
+  await alex.command({ type: "load", mediaId: local.id, autoplay: true });
+  const state = await loaded;
+
+  assert.deepEqual([state.action, state.playback.paused, state.waitingFor], ["load", true, []]);
+});
+
 test("un participant bloqué qui se déconnecte ne fige pas le salon", async () => {
   const { media, alex, sam } = await roomWithTwoPeople();
   await alex.command({ type: "load", mediaId: media.id });

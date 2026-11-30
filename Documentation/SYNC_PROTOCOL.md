@@ -79,8 +79,8 @@ Commandes :
 
 | Commande | Effet |
 |---|---|
-| *(contrôles natifs)* | Le lecteur affiche les contrôles du navigateur (aussi en plein écran). Les navigateurs ne signalent pas les clics sur ces contrôles, seulement les événements `play`, `pause` et `seeked` : le lecteur marque chaque action qu'il fait lui-même (appliquer l'état, corriger la dérive) et traite toutes les autres comme des actions de l'utilisateur (contrôles natifs, clavier, touche multimédia, casque). 250 ms après la fin du geste, il envoie au salon `seek`, puis `play` ou `pause`, pour ce qui diffère de l'état partagé (un saut à moins de 0,5 s de la position du salon est ignoré). Pendant ce temps et jusqu'à la réponse (1 s au plus), il ne ramène pas le lecteur à l'ancien état. |
-| `{ type: "load", mediaId }` | Charge un média du salon, en pause à 0 s. Refusée (`Média inconnu`) si le média n'appartient pas au salon. Un média local (`source: "local"`) se charge de la même façon : le protocole ne change pas, chaque participant applique l'état à sa propre copie dès qu'il l'a choisie. Tant qu'il ne l'a pas choisie, il n'a pas de lecteur, ne signale aucun blocage et ne retient donc pas le salon ; il rejoint la position partagée en choisissant son fichier. |
+| *(actions hors de nos contrôles)* | Le lecteur n'affiche pas les contrôles du navigateur : ses propres boutons, le clic sur l'image et le clavier envoient directement `play`, `pause` ou `seek`. L'élément peut encore changer sans eux (touche multimédia, casque, menu du navigateur) ; on ne voit alors que les événements `play`, `pause` et `seeked` : le lecteur marque chaque action qu'il fait lui-même (appliquer l'état, corriger la dérive) et traite toutes les autres comme des actions de l'utilisateur. 250 ms après la fin du geste, il envoie au salon `seek`, puis `play` ou `pause`, pour ce qui diffère de l'état partagé (un saut à moins de 0,5 s de la position du salon est ignoré). Pendant ce temps et jusqu'à la réponse (1 s au plus), il ne ramène pas le lecteur à l'ancien état. |
+| `{ type: "load", mediaId, autoplay? }` | Charge un média du salon, en pause à 0 s. Refusée (`Média inconnu`) si le média n'appartient pas au salon. Avec `autoplay: true` (envoyé par l'interface), le salon attend que chaque participant connecté l'ait chargé : il les met tous dans `waitingFor` et applique la règle 6 (chacun envoie `buffer:end` dès que son lecteur peut lire, 45 s au plus chacun), puis démarre (`action: "resume"`). `autoplay` est ignoré pour un média local, qui reste en pause : chacun doit d'abord choisir sa copie. Un média local (`source: "local"`) se charge de la même façon : le protocole ne change pas, chaque participant applique l'état à sa propre copie dès qu'il l'a choisie. Tant qu'il ne l'a pas choisie, il n'a pas de lecteur, ne signale aucun blocage et ne retient donc pas le salon ; il rejoint la position partagée en choisissant son fichier. |
 | `{ type: "play" }` | Lecture à partir de la position courante. |
 | `{ type: "pause" }` | Pause à la position attendue à l'heure du serveur. |
 | `{ type: "seek", position }` | Déplace tout le salon. L'état lecture/pause est conservé. Refusée (`Position invalide`) si `position` n'est pas un nombre fini positif. |
@@ -108,8 +108,10 @@ Commandes :
 
    En pause, le lecteur est recalé dès que l'écart dépasse 0,05 s.
 5. **Pas de boucle d'écho.** Le lecteur n'a pas les contrôles natifs du
-   navigateur. Les boutons envoient des commandes ; les événements `play`,
-   `pause` et `seeked` du lecteur ne sont jamais renvoyés au serveur.
+   navigateur. Ses boutons, le clic sur l'image et le clavier envoient des
+   commandes ; les événements `play`, `pause` et `seeked` provoqués par le
+   lecteur lui-même ne sont jamais renvoyés au serveur (voir « actions hors
+   de nos contrôles »).
 6. **Buffering : le salon attend le participant le plus lent.**
    - Un blocage de moins de 0,5 s est ignoré (il y en a après chaque lecture et
      chaque saut).

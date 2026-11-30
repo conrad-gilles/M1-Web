@@ -175,10 +175,10 @@ describe('SyncPlayerComponent', () => {
     vi.useRealTimers();
   });
 
-  describe('contrôles natifs du navigateur (aussi en plein écran)', () => {
+  describe('actions venues d’ailleurs que nos contrôles (touche multimédia, casque, menu du navigateur)', () => {
     /**
-     * Action de l'utilisateur sur les contrôles natifs : le navigateur change
-     * l'élément et ne signale que l'événement (pas le clic).
+     * Action de l'utilisateur hors de nos contrôles : le navigateur change
+     * l'élément et ne signale que l'événement.
      */
     const user = (event: 'play' | 'pause' | 'seeked', position?: number) => {
       if (event === 'play') fake.paused = false;
@@ -207,14 +207,16 @@ describe('SyncPlayerComponent', () => {
       expect(stage.style.getPropertyValue('--video-ratio')).toBe('2.4');
     });
 
-    it('le lecteur affiche les contrôles natifs, pour la vidéo comme pour l’audio', () => {
+    it('un seul jeu de contrôles, le nôtre : pas de contrôles natifs, pour la vidéo comme pour l’audio', () => {
       loadMedia(playback(), {}, media('m1', 'video'));
-      expect(host().querySelector('video')?.hasAttribute('controls')).toBe(true);
+      expect(host().querySelector('video')?.hasAttribute('controls')).toBe(false);
+      expect(host().querySelector('.stage .controls .main')).not.toBeNull();
 
       receive(playback({ mediaId: 'm2' }));
       http.expectOne('/api/media/m2/url').flush({ url: '/u2', expiresAt: '', media: media('m2', 'audio') });
       fixture.detectChanges();
-      expect(host().querySelector('audio')?.hasAttribute('controls')).toBe(true);
+      expect(host().querySelector('audio')?.hasAttribute('controls')).toBe(false);
+      expect(host().querySelector('.stage .controls .main')).not.toBeNull();
     });
 
     it('lecture native, salon en pause : tout le salon lit, sans que le lecteur soit remis en pause', () => {
@@ -342,7 +344,7 @@ describe('SyncPlayerComponent', () => {
     });
   });
 
-  describe('plein écran : messages de la discussion par-dessus la vidéo', () => {
+  describe('plein écran : contrôles et discussion dans le cadre', () => {
     const chat = (id: string, from: { id: string; name: string }, text: string) =>
       socket.receive('chat:message', { id, from, text, at: NOW });
     let fullscreenElement: Element | null = null;
@@ -377,8 +379,67 @@ describe('SyncPlayerComponent', () => {
       expect(request).toHaveBeenCalled();
     });
 
-    it('un message d’un autre apparaît par-dessus la vidéo, puis disparaît après quelques secondes', () => {
+    const chatButton = () =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('.controls button')).find(
+        (button) => button.textContent?.trim() === 'Discussion',
+      );
+    const hideChat = () => {
+      chatButton()!.click();
+      fixture.detectChanges();
+    };
+
+    it('en plein écran, la discussion est à droite de la vidéo, avec sa saisie ; le bouton la masque', () => {
+      expect(host().querySelector('app-chat')).toBeNull();
+      expect(chatButton()).toBeUndefined();
+
       enterFullscreen();
+      const panel = stage().querySelector('app-chat.in-stage');
+      expect(panel).not.toBeNull();
+      expect(panel!.querySelector('input')).not.toBeNull();
+      // Discussion affichée : pas de bulle par-dessus la vidéo.
+      chat('c1', SAM, 'Salut');
+      fixture.detectChanges();
+      expect(toasts()).toEqual([]);
+      expect(panel!.textContent).toContain('Salut');
+
+      hideChat();
+      expect(chatButton()!.getAttribute('aria-pressed')).toBe('false');
+      expect(stage().querySelector('app-chat')).toBeNull();
+    });
+
+    it('le bouton du plein écran devient « Quitter le plein écran » et en sort', () => {
+      const exit = vi.fn(() => Promise.resolve());
+      document.exitFullscreen = exit;
+      enterFullscreen();
+
+      const button = host().querySelector<HTMLButtonElement>('.local button:last-child')!;
+      expect(button.textContent?.trim()).toBe('Quitter le plein écran');
+      button.click();
+
+      expect(exit).toHaveBeenCalled();
+    });
+
+    it('en lecture, les contrôles se cachent après 3 s sans mouvement, et reviennent au mouvement', () => {
+      receive(playback({ paused: false, position: 0, updatedAt: NOW }));
+      enterFullscreen();
+      expect(stage().classList.contains('idle')).toBe(false);
+
+      advance(3000);
+      expect(stage().classList.contains('idle')).toBe(true);
+
+      stage().dispatchEvent(new MouseEvent('mousemove'));
+      fixture.detectChanges();
+      expect(stage().classList.contains('idle')).toBe(false);
+
+      // En pause, ils restent affichés.
+      receive(playback({ paused: true, position: 3 }));
+      advance(5000);
+      expect(stage().classList.contains('idle')).toBe(false);
+    });
+
+    it('un message d’un autre apparaît par-dessus la vidéo quand la discussion est masquée, puis disparaît', () => {
+      enterFullscreen();
+      hideChat();
 
       chat('c1', SAM, 'Regarde cette scène !');
       fixture.detectChanges();
@@ -405,6 +466,7 @@ describe('SyncPlayerComponent', () => {
 
     it('trois messages au plus à la fois', () => {
       enterFullscreen();
+      hideChat();
 
       for (const n of [1, 2, 3, 4]) chat(`c${n}`, SAM, `message ${n}`);
       fixture.detectChanges();
@@ -827,7 +889,7 @@ describe('SyncPlayerComponent', () => {
       expect(host().querySelector('audio, video')).toBeNull();
     });
 
-    it('charge l’URL signée du média du salon dans un lecteur avec les contrôles natifs', () => {
+    it('charge l’URL signée du média du salon dans un lecteur, sans les contrôles natifs', () => {
       const changes: (Media | null)[] = [];
       component.mediaChange.subscribe((value) => changes.push(value));
 
@@ -835,8 +897,8 @@ describe('SyncPlayerComponent', () => {
 
       expect(element.tagName).toBe('AUDIO');
       expect(element.getAttribute('src')).toBe('/api/media/m1/stream?token=t');
-      // Les contrôles natifs pilotent tout le salon (voir « contrôles natifs du navigateur »).
-      expect(element.hasAttribute('controls')).toBe(true);
+      // Un seul jeu de contrôles : les nôtres, aussi en plein écran.
+      expect(element.hasAttribute('controls')).toBe(false);
       expect(host().querySelector('.now-playing')?.textContent).toContain('Média m1');
       expect(changes.map((value) => value?.id)).toEqual(['m1']);
     });
@@ -1313,6 +1375,103 @@ describe('SyncPlayerComponent', () => {
 
       expect(bufferEvents()).toEqual([]);
       expect(seeks).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('clic sur l’image et clavier', () => {
+    const typed = () => commands() as { type: string; position?: number }[];
+    const key = (target: Element, name: string) => {
+      const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    beforeEach(() => loadMedia(playback({ paused: true, position: 30 }), { currentTime: 30 }, media('m1', 'video')));
+
+    it('un clic sur l’image lance la lecture pour tout le salon (après 250 ms)', () => {
+      element.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+      expect(typed()).toEqual([]);
+
+      advance(250);
+      expect(typed()).toEqual([{ type: 'play' }]);
+    });
+
+    it('un double-clic ne lance pas la lecture (il sert au plein écran)', () => {
+      element.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+      element.dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true }));
+      advance(500);
+
+      expect(typed()).toEqual([]);
+    });
+
+    it('espace : lecture / pause ; flèches : ±10 s pour tout le salon', () => {
+      expect(key(element, ' ').defaultPrevented).toBe(true);
+      key(element, 'ArrowRight');
+      key(element, 'ArrowLeft');
+
+      expect(typed()).toEqual([
+        { type: 'play' },
+        { type: 'seek', position: 40 },
+        { type: 'seek', position: 20 },
+      ]);
+    });
+
+    it('F : plein écran du cadre', () => {
+      const stage = host().querySelector<HTMLElement>('.stage')!;
+      stage.requestFullscreen = vi.fn(() => Promise.resolve());
+
+      key(element, 'f');
+
+      expect(stage.requestFullscreen).toHaveBeenCalled();
+    });
+
+    it('pendant une saisie (curseur, discussion) ou sur un bouton, les touches ne pilotent pas le lecteur', () => {
+      const event = key(host().querySelector('.timeline input')!, ' ');
+      key(host().querySelector('.controls button')!, ' ');
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(typed()).toEqual([]);
+    });
+  });
+
+  describe('lancement automatique : le salon attend que chacun ait chargé le média', () => {
+    const ME = { id: 'moi', name: 'Moi' };
+    beforeEach(() => {
+      TestBed.inject(RoomSessionService).open({
+        room: { code: 'K7P2QX', participants: [], expiresAt: '2026-11-26T10:00:00.000Z' },
+        participant: ME,
+        token: 'jeton',
+      });
+    });
+
+    it('média chargé et attendu par le salon : « prêt » (buffer:end), répété au plus chaque seconde', () => {
+      loadMedia(playback({ paused: true }), {}, media('m1', 'video'));
+      receive(playback({ paused: true }), [ME, SAM]);
+
+      advance(250);
+      expect(bufferEvents()).toEqual(['buffer:end']);
+      advance(500);
+      expect(bufferEvents()).toEqual(['buffer:end']);
+      advance(500);
+      expect(bufferEvents()).toEqual(['buffer:end', 'buffer:end']);
+
+      // Le salon ne nous attend plus : on ne renvoie rien.
+      receive(playback({ paused: false, updatedAt: NOW + 1250 }), []);
+      advance(3000);
+      expect(bufferEvents()).toEqual(['buffer:end', 'buffer:end']);
+    });
+
+    it('tant que le lecteur charge encore, rien n’est envoyé ; seul Sam attendu : rien non plus', () => {
+      loadMedia(playback({ paused: true }), { readyState: 2 }, media('m1', 'video'));
+      receive(playback({ paused: true }), [ME]);
+      advance(250);
+      expect(bufferEvents()).not.toContain('buffer:end');
+
+      receive(playback({ paused: true }), [SAM]);
+      fake.readyState = 4;
+      advance(2000);
+      expect(bufferEvents()).not.toContain('buffer:end');
     });
   });
 

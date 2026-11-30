@@ -11,6 +11,7 @@ import {
   seekTo,
   uploadSong,
   waitForPlayer,
+  waitForPlaying,
 } from "./helpers.js";
 
 /*
@@ -28,28 +29,29 @@ async function roomWithMedia(page, browser) {
 
   await sam.locator(".media-actions button", { hasText: "▶" }).click();
   await Promise.all([waitForPlayer(page), waitForPlayer(sam)]);
+  await waitForPlaying(page, sam);
   return { code, alex: page, sam };
 }
 
-test("choisir un média le charge pour tout le salon, en pause au début", async ({ page, browser }) => {
+test("choisir un média le lance pour tout le salon, au début, dès que chacun l'a chargé", async ({ page, browser }) => {
   const { alex, sam } = await roomWithMedia(page, browser);
 
   for (const person of [alex, sam]) {
-    expect(await player(person)).toMatchObject({ time: 0, paused: true });
+    const state = await player(person);
+    expect(state.paused).toBe(false);
+    expect(state.time).toBeLessThan(3);
     await expect(person.locator(".now-playing")).toContainText("Song 1");
   }
+  expect(await gap(alex, sam)).toBeLessThan(0.5);
 });
 
 test("lecture, saut et pause : les deux lecteurs restent à moins de 0,5 s", async ({ page, browser }) => {
   const { alex, sam } = await roomWithMedia(page, browser);
 
-  // Alex lance : les deux lisent.
-  await playButton(alex).click();
+  // Lancement automatique : les deux lisent.
   await expect.poll(async () => (await player(sam)).time).toBeGreaterThan(2);
   expect((await player(alex)).paused).toBe(false);
   expect(await gap(alex, sam)).toBeLessThan(0.5);
-  // Notice « qui a fait quoi » chez l'autre participant.
-  await expect(sam.getByText("Alex a lancé la lecture")).toBeVisible();
 
   // Sam se déplace à 60 s : Alex suit, toujours en lecture.
   await seekTo(sam, 60);
@@ -62,12 +64,18 @@ test("lecture, saut et pause : les deux lecteurs restent à moins de 0,5 s", asy
   await playButton(sam).click();
   await expect.poll(async () => (await player(alex)).paused).toBe(true);
   expect(await gap(alex, sam)).toBeLessThan(0.1);
+  // Notice « qui a fait quoi » chez l'autre participant.
+  await expect(alex.getByText("Sam a mis en pause")).toBeVisible();
+
+  // Alex relance : les deux lisent.
+  await playButton(alex).click();
+  await expect.poll(async () => (await player(sam)).paused).toBe(false);
+  await expect(sam.getByText("Alex a lancé la lecture")).toBeVisible();
 });
 
 test("un participant en retard est rattrapé, un participant en avance aussi", async ({ page, context, browser }) => {
   await enableDebug(context);
   const { alex, sam } = await roomWithMedia(page, browser);
-  await playButton(alex).click();
   await expect.poll(async () => (await player(sam)).time).toBeGreaterThan(1);
 
   // Retard de 5 s chez Sam : rattrapé par un saut.
@@ -84,7 +92,6 @@ test("un participant en retard est rattrapé, un participant en avance aussi", a
 test("un arrivant tardif démarre à la position courante", async ({ page, browser }) => {
   const { code, alex } = await roomWithMedia(page, browser);
   await seekTo(alex, 90);
-  await playButton(alex).click();
   await alex.waitForTimeout(1500);
 
   const lou = await newPerson(browser);
@@ -101,7 +108,6 @@ test("le fichier est diffusé en streaming (206 Partial Content)", async ({ page
   page.on("response", (response) => response.url().includes("/stream") && statuses.push(response.status()));
 
   const { alex } = await roomWithMedia(page, browser);
-  await playButton(alex).click();
   await expect.poll(async () => (await player(alex)).time).toBeGreaterThan(1);
 
   expect(statuses).toContain(206);

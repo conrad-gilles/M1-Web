@@ -47,40 +47,93 @@ video {
   display: block;
   width: 100%;
   max-height: 45vh;
-  background: #000;
+  background: var(--video-bg);
   border-radius: 0.5rem;
-}
-/* Cadre de la vidéo : c'est lui qui passe en plein écran, avec la discussion.
-   Il prend les proportions de la vidéo (--video-ratio, lues à son chargement) :
-   la barre du lecteur du navigateur a la largeur de l'image, sans bandes noires.
-   Trop haute, la vidéo est réduite et centrée. */
-.stage {
-  position: relative;
-  aspect-ratio: var(--video-ratio, 16 / 9);
-  width: min(100%, calc(var(--stage-max-height) * var(--video-ratio, 1.7778)));
-  margin-inline: auto;
+  cursor: pointer; /* un clic sur l'image lance ou met en pause */
 }
 
-.stage video {
-  height: 100%;
+video:focus-visible { outline-offset: -3px; }
+
+/* Cadre du lecteur : vidéo, contrôles et (en plein écran) discussion. C'est
+   lui qui passe en plein écran, jamais la vidéo seule. */
+.stage { position: relative; }
+
+.screen { position: relative; }
+
+/* Hors plein écran, la vidéo prend ses proportions (--video-ratio, lues à son
+   chargement) : pas de bandes noires. Trop haute, elle est réduite et centrée. */
+.stage.video video {
+  aspect-ratio: var(--video-ratio, 16 / 9);
+  width: min(100%, calc(var(--stage-max-height) * var(--video-ratio, 1.7778)));
+  height: auto;
   max-height: none;
+  margin-inline: auto;
   object-fit: contain;
 }
 
-.stage:fullscreen {
-  width: 100%;
-  aspect-ratio: auto;
+.stage.fullscreen {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #000;
+  background: var(--video-bg);
 }
 
-.stage:fullscreen video {
+.stage.fullscreen .screen {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.stage.fullscreen video {
   width: 100%;
   height: 100%;
+  aspect-ratio: auto;
   max-height: none;
   border-radius: 0;
+}
+
+/* En plein écran, les contrôles passent par-dessus le bas de la vidéo. */
+.stage.fullscreen .controls {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  margin: 0;
+  padding: 2.5rem 1rem 0.9rem;
+  color: var(--overlay-fg);
+  background: linear-gradient(transparent, var(--overlay-bg));
+  transition: opacity 0.3s ease;
+}
+
+/* Lecture sans mouvement de souris depuis 3 s : contrôles et curseur cachés
+   (ils restent visibles tant qu'on les utilise au clavier). */
+.stage.fullscreen.idle { cursor: none; }
+.stage.fullscreen.idle video { cursor: none; }
+.stage.fullscreen.idle .controls:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Discussion à droite de la vidéo, en plein écran. */
+.stage app-chat {
+  flex: 0 0 min(22rem, 35%);
+  min-width: 0;
+}
+
+/* Téléphone en plein écran : la discussion passe par-dessus la vidéo. */
+@media (max-width: 700px) {
+  .stage app-chat {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(20rem, 85%);
+    z-index: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage.fullscreen .controls { transition: none; }
 }
 
 /* Messages de la discussion par-dessus la vidéo, en haut à droite. */
@@ -102,8 +155,8 @@ video {
 .chat-toast {
   padding: 0.45rem 0.8rem;
   border-radius: 0.7rem;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.72);
+  color: var(--overlay-fg);
+  background: var(--overlay-bg);
   font-size: 1rem;
   overflow-wrap: anywhere;
   animation: chat-toast 6s ease forwards;

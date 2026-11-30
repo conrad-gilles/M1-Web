@@ -77,3 +77,12 @@ form input { flex: 1; }
   background: var(--error-bg);
   color: var(--error-fg);
 }
+
+/* Dans le cadre du lecteur en plein écran : toute la hauteur, sans coins arrondis. */
+:host(.in-stage) { height: 100%; }
+:host(.in-stage) .chat {
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+:host(.in-stage) .messages { flex: 1 1 auto; min-height: 0; max-height: none; }

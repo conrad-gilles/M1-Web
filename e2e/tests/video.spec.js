@@ -5,7 +5,6 @@ import {
   gap,
   joinRoom,
   newPerson,
-  playButton,
   player,
   uploadCard,
   uploadSong,
@@ -67,7 +66,7 @@ test("une vidéo MP4 s'ouvre dans un lecteur <video> synchronisé, sans charger 
     await expect(person.getByRole("button", { name: "Plein écran" })).toBeVisible();
   }
 
-  await playButton(page).click();
+  // Lancement automatique dès que les deux ont chargé la vidéo.
   await expect.poll(async () => (await player(sam)).time).toBeGreaterThan(1.5);
   expect((await player(page)).paused).toBe(false);
   expect(await gap(page, sam)).toBeLessThan(0.5);

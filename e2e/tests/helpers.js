@@ -83,6 +83,14 @@ export async function waitForPlayer(page) {
   await page.waitForFunction(() => (document.querySelector("audio, video")?.readyState ?? 0) >= 1);
 }
 
+/**
+ * Un média choisi démarre tout seul pour tout le salon, dès que chacun l'a
+ * chargé (sauf un média local) : attend que tous les lecteurs lisent.
+ */
+export async function waitForPlaying(...pages) {
+  for (const page of pages) await expect.poll(async () => (await player(page))?.paused).toBe(false);
+}
+
 /** Écart de position entre deux lecteurs, en secondes. */
 export async function gap(a, b) {
   const [x, y] = await Promise.all([player(a), player(b)]);

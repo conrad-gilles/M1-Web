@@ -1,6 +1,6 @@
 /** Command sent to the server; it answers by broadcasting the new state. */
 export type PlaybackCommand =
-  | { type: 'load'; mediaId: string }
+  | { type: 'load'; mediaId: string; autoplay?: boolean }
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'seek'; position: number }

@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ChatComponent } from '../chat/chat';
 import { ChatMessage } from '../../shared/models/chat-message.model';
 import { Media } from '../../shared/models/media.model';
 import { PlaybackState } from '../../shared/models/playback-state.model';
@@ -70,6 +71,13 @@ const CHAT_TOAST_MS = 6000;
 /** Messages affichés en même temps par-dessus la vidéo, au plus. */
 const CHAT_TOASTS = 3;
 
+/** En plein écran, les contrôles se cachent après ce délai sans mouvement (pendant la lecture). */
+const CONTROLS_IDLE_MS = 3000;
+/** Un clic sur l'image attend ce délai : un double-clic (plein écran) ne doit pas lancer la lecture. */
+const CLICK_DELAY_MS = 250;
+/** Pendant un chargement attendu par le salon, « prêt » est renvoyé au plus à ce rythme. */
+const READY_RESEND_MS = 1000;
+
 /** Un saut natif à moins de cet écart de la position du salon n'est pas une demande de saut. */
 const NATIVE_SEEK_THRESHOLD = 0.5;
 /**
@@ -96,9 +104,9 @@ export function mediaErrorMessage(status: number): TranslationKey {
 /**
  * Synchronized player of a room.
  *
- * Les boutons du composant et les contrôles natifs du navigateur (visibles
- * aussi en plein écran) envoient des commandes au serveur ; le lecteur
- * n'applique que l'état partagé reçu en retour. Ainsi tout le monde suit la
+ * Les contrôles du composant (les seuls affichés, aussi en plein écran), le
+ * clavier et les touches multimédia envoient des commandes au serveur ; le
+ * lecteur n'applique que l'état partagé reçu en retour. Ainsi tout le monde suit la
  * même ligne de temps. Les événements play/pause/seeked déclenchés par
  * l'application d'un état ne repartent pas comme de nouvelles commandes (pas
  * de boucle d'écho) : le lecteur marque ses propres actions sur l'élément,
@@ -107,6 +115,7 @@ export function mediaErrorMessage(status: number): TranslationKey {
  */
 @Component({
   selector: 'app-sync-player',
+  imports: [ChatComponent],
   templateUrl: './sync-player.html',
   styleUrl: './sync-player.css',
 })
@@ -188,6 +197,14 @@ export class SyncPlayerComponent implements OnDestroy {
   readonly fullscreenActive = signal(false);
   /** Messages reçus pendant le plein écran, affichés quelques secondes. */
   readonly chatToasts = signal<ChatMessage[]>([]);
+  /** En plein écran, la discussion est affichée à droite de la vidéo (masquable). */
+  readonly chatOpen = signal(true);
+  /** Plein écran sans mouvement depuis 3 s : les contrôles sont cachés (pendant la lecture). */
+  readonly controlsIdle = signal(false);
+  private idleTimer?: ReturnType<typeof setTimeout>;
+  private clickTimer?: ReturnType<typeof setTimeout>;
+  /** Dernier « prêt » envoyé pendant un chargement attendu par le salon. */
+  private readySentAt = 0;
   private readonly toastTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly onFullscreenChange = () => this.fullscreenChanged();
   private readonly timer = setInterval(() => this.tick(), TICK_MS);
@@ -285,6 +302,8 @@ export class SyncPlayerComponent implements OnDestroy {
   ngOnDestroy(): void {
     clearInterval(this.timer);
     clearTimeout(this.nativeTimer);
+    clearTimeout(this.idleTimer);
+    clearTimeout(this.clickTimer);
     this.toastTimers.forEach(clearTimeout);
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
     document.removeEventListener('dblclick', this.onDocumentDoubleClick, true);
@@ -479,10 +498,54 @@ export class SyncPlayerComponent implements OnDestroy {
     this.applyVolume();
   }
 
-  /** Plein écran du cadre (vidéo + discussion), pas de la vidéo seule. */
+  /** Plein écran du cadre (vidéo + contrôles + discussion), pas de la vidéo seule. */
   fullscreen(): void {
     const target = this.stage()?.nativeElement ?? this.player()?.nativeElement;
     void target?.requestFullscreen?.().catch((error: unknown) => console.warn('[SyncPlayer] Plein écran refusé', error));
+  }
+
+  toggleFullscreen(): void {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    else this.fullscreen();
+  }
+
+  /** Mouvement de souris ou toucher : les contrôles réapparaissent, puis se cachent après 3 s en plein écran. */
+  wake(): void {
+    this.controlsIdle.set(false);
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => this.controlsIdle.set(this.fullscreenActive()), CONTROLS_IDLE_MS);
+  }
+
+  /**
+   * Clic sur l'image : lecture ou pause pour tout le salon. Il attend 250 ms
+   * pour qu'un double-clic (plein écran) ne lance pas aussi la lecture.
+   */
+  onVideoClick(event: MouseEvent): void {
+    clearTimeout(this.clickTimer);
+    if (event.detail > 1) return; // deuxième clic d'un double-clic
+    this.clickTimer = setTimeout(() => this.togglePlay(), CLICK_DELAY_MS);
+  }
+
+  /**
+   * Raccourcis clavier dans le cadre du lecteur (aussi en plein écran) :
+   * espace ou K lecture/pause, flèches ±10 s, F plein écran. Ignorés pendant
+   * la saisie (discussion, curseurs) et sur un bouton (l'espace le clique déjà).
+   */
+  onKey(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement;
+    if (event.ctrlKey || event.metaKey || event.altKey || target.closest('input, textarea, button, select')) return;
+    const actions: Record<string, () => void> = {
+      ' ': () => this.togglePlay(),
+      k: () => this.togglePlay(),
+      ArrowLeft: () => this.skip(-SKIP_SECONDS),
+      ArrowRight: () => this.skip(SKIP_SECONDS),
+      f: () => this.toggleFullscreen(),
+    };
+    const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+    if (!action) return;
+    event.preventDefault();
+    this.wake();
+    action();
   }
 
   /**
@@ -541,7 +604,13 @@ export class SyncPlayerComponent implements OnDestroy {
         .catch((error: unknown) => console.warn('[SyncPlayer] Plein écran de la vidéo seule : sans les messages', error));
     }
     this.fullscreenActive.set(!!stage && current === stage);
-    if (!this.fullscreenActive()) this.chatToasts.set([]);
+    if (this.fullscreenActive()) {
+      this.wake();
+    } else {
+      clearTimeout(this.idleTimer);
+      this.controlsIdle.set(false);
+      this.chatToasts.set([]);
+    }
   }
 
   /** Message d'un autre pendant le plein écran : une bulle de 6 s, 3 au plus à la fois. */
@@ -552,7 +621,8 @@ export class SyncPlayerComponent implements OnDestroy {
       this.showAsCue(video, message);
       return;
     }
-    if (!this.fullscreenActive()) return;
+    // La discussion est affichée à côté : pas besoin de bulle par-dessus la vidéo.
+    if (!this.fullscreenActive() || this.chatOpen()) return;
     this.chatToasts.update((toasts) => [...toasts, message].slice(-CHAT_TOASTS));
     const timer = setTimeout(() => {
       this.toastTimers.delete(timer);
@@ -573,16 +643,17 @@ export class SyncPlayerComponent implements OnDestroy {
     this.loadMedia(mediaId);
   }
 
-  // --- Contrôles natifs du navigateur -------------------------------------------
+  // --- Actions venues d'ailleurs que nos contrôles ----------------------------------
   //
-  // Le lecteur affiche les contrôles de Firefox/Chrome (y compris en plein
-  // écran). Les navigateurs ne signalent pas les clics sur ces contrôles à la
-  // page : on ne voit que les événements play, pause et seeked. Règle :
+  // Le lecteur n'affiche pas les contrôles du navigateur, mais l'élément peut
+  // encore changer sans passer par nos boutons : touche multimédia, casque,
+  // menu contextuel du navigateur. On ne voit alors que les événements play,
+  // pause et seeked. Règle :
   // - le lecteur marque chaque play(), pause() ou saut qu'il fait lui-même
   //   (appliquer l'état du salon, corriger la dérive) ; leurs événements sont
   //   ignorés, ce qui empêche toute boucle d'écho ;
-  // - tout autre play, pause ou saut vient de l'utilisateur (contrôles
-  //   natifs, clavier, touche multimédia, casque) : à la fin du geste, on
+  // - tout autre play, pause ou saut vient de l'utilisateur (touche
+  //   multimédia, casque, menu du navigateur) : à la fin du geste, on
   //   envoie au salon l'état auquel il a mené le lecteur.
 
   onNativePlay(): void {
@@ -881,6 +952,7 @@ export class SyncPlayerComponent implements OnDestroy {
 
     if (this.scrubPosition() === null) this.position.set(element.currentTime);
     const stalled = this.watchBuffering(element, state);
+    this.reportReady(stalled);
 
     // Commande native en route : on laisse le lecteur tel que l'utilisateur l'a mis.
     if (Date.now() < this.nativeCommandUntil) return;
@@ -973,6 +1045,23 @@ export class SyncPlayerComponent implements OnDestroy {
       return;
     }
     this.p2pSpeed.set(this.p2p.speed(media.id, media.duration ?? 0));
+  }
+
+  /**
+   * Lancement automatique d'un média : le salon attend que chacun l'ait
+   * chargé (il nous compte dans `waitingFor`). Dès que notre lecteur peut lire
+   * sans s'être bloqué, on le dit au salon (`buffer:end`), en le répétant chaque seconde au cas où
+   * le message se perdrait pendant une reconnexion.
+   */
+  private reportReady(stalled: boolean): void {
+    const me = this.session()?.participant.id;
+    // Blocage déjà signalé : watchBuffering ne dira « prêt » qu'avec assez d'avance.
+    if (stalled || this.bufferingReported) return;
+    if (!me || !this.waitingFor().some((participant) => participant.id === me)) return;
+    if (Date.now() - this.readySentAt < READY_RESEND_MS) return;
+    this.readySentAt = Date.now();
+    console.debug('[SyncPlayer] Média chargé : prêt pour le salon');
+    this.sync.bufferEnd();
   }
 
   private resetBuffering(): void {

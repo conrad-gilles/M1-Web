@@ -67,112 +67,138 @@
       <p class="message loading" role="status">{{ t('player.p2pConnecting', { name: current.owner?.name ?? '' }) }}</p>
     }
 
-    <!-- Contrôles natifs du navigateur (aussi en plein écran) : leurs actions
-         deviennent des commandes pour tout le salon (voir onNativePlay…). Les
-         boutons ci-dessous font de même ; le lecteur applique l'état reçu. -->
-    @if (!url()) {
-      <!-- URL pas encore reçue, ou fichier local pas encore choisi. -->
-    } @else if (playerKind() === 'video') {
-      <!-- Le plein écran porte sur ce cadre (vidéo + messages de la discussion
-           par-dessus), pas sur la vidéo seule : rien ne s'affiche au-dessus
-           d'un élément <video> mis lui-même en plein écran. -->
-      <div #stage class="stage" [style.--video-ratio]="videoRatio()">
-      <video
-        #player
-        [src]="url()"
-        controls
-        preload="auto"
-        playsinline
-        (play)="onNativePlay()"
-        (pause)="onNativePause()"
-        (seeked)="onNativeSeeked()"
-        (volumechange)="onVolumeChange()"
-        (loadedmetadata)="onLoadedMetadata()"
-        (timeupdate)="onTimeUpdate()"
-        (ended)="onEnded()"
-        (error)="onMediaError()"
-      ></video>
-        @if (fullscreenActive()) {
-          <!-- Messages reçus pendant le plein écran : visibles quelques secondes. -->
-          <ol class="chat-overlay" aria-live="polite">
-            @for (message of chatToasts(); track message.id) {
-              <li class="chat-toast">
-                <b>{{ message.from.name }}</b> {{ message.text }}
-              </li>
-            }
-          </ol>
+    <!-- Un seul jeu de contrôles, le nôtre, aussi en plein écran : le lecteur
+         n'affiche pas les contrôles du navigateur. Le cadre (#stage) contient
+         la vidéo, les contrôles et, en plein écran, la discussion : c'est lui
+         qui passe en plein écran, jamais la vidéo seule. -->
+    <div
+      #stage
+      class="stage"
+      [style.--video-ratio]="videoRatio()"
+      [class.video]="playerKind() === 'video' && url()"
+      [class.fullscreen]="fullscreenActive()"
+      [class.idle]="controlsIdle() && !paused()"
+      (mousemove)="wake()"
+      (touchstart)="wake()"
+      (keydown)="onKey($event)"
+    >
+      <div class="screen">
+        @if (!url()) {
+          <!-- URL pas encore reçue, ou fichier local pas encore choisi. -->
+        } @else if (playerKind() === 'video') {
+          <!-- Clic sur l'image : lecture / pause ; double-clic : plein écran. -->
+          <video
+            #player
+            [src]="url()"
+            preload="auto"
+            playsinline
+            tabindex="0"
+            [attr.aria-label]="t('player.videoLabel')"
+            (click)="onVideoClick($event)"
+            (play)="onNativePlay()"
+            (pause)="onNativePause()"
+            (seeked)="onNativeSeeked()"
+            (volumechange)="onVolumeChange()"
+            (loadedmetadata)="onLoadedMetadata()"
+            (timeupdate)="onTimeUpdate()"
+            (ended)="onEnded()"
+            (error)="onMediaError()"
+          ></video>
+          @if (fullscreenActive() && !chatOpen()) {
+            <!-- Discussion masquée : les messages reçus passent par-dessus la vidéo. -->
+            <ol class="chat-overlay" aria-live="polite">
+              @for (message of chatToasts(); track message.id) {
+                <li class="chat-toast">
+                  <b>{{ message.from.name }}</b> {{ message.text }}
+                </li>
+              }
+            </ol>
+          }
+        } @else {
+          <audio
+            #player
+            [src]="url()"
+            preload="auto"
+            (play)="onNativePlay()"
+            (pause)="onNativePause()"
+            (seeked)="onNativeSeeked()"
+            (volumechange)="onVolumeChange()"
+            (loadedmetadata)="onLoadedMetadata()"
+            (timeupdate)="onTimeUpdate()"
+            (ended)="onEnded()"
+            (error)="onMediaError()"
+          ></audio>
         }
+
+        <!-- Une seule rangée : commandes du salon, position, réglages locaux.
+             En plein écran, elle passe par-dessus le bas de la vidéo et se
+             cache après 3 s sans mouvement de souris pendant la lecture. -->
+        <div class="controls">
+          <button type="button" (click)="skip(-10)" [disabled]="!online()" [attr.aria-label]="t('player.back10')">
+            −10 s
+          </button>
+          <button type="button" class="main" (click)="togglePlay()" [disabled]="!online()">
+            {{ paused() ? t('player.play') : t('player.pause') }}
+          </button>
+          <button type="button" (click)="skip(10)" [disabled]="!online()" [attr.aria-label]="t('player.forward10')">
+            +10 s
+          </button>
+
+          <div class="timeline">
+            <span aria-hidden="true">{{ formatTime(shownPosition()) }}</span>
+            <input
+              type="range"
+              min="0"
+              step="0.1"
+              [max]="duration()"
+              [value]="shownPosition()"
+              [disabled]="!online() || duration() === 0"
+              (input)="onScrub($event)"
+              (change)="onScrubEnd($event)"
+              [attr.aria-label]="t('player.position')"
+              [attr.aria-valuetext]="
+                t('player.positionOf', { position: formatTime(shownPosition()), duration: formatTime(duration()) })
+              "
+            />
+            <span aria-hidden="true">{{ formatTime(duration()) }}</span>
+          </div>
+
+          <span class="local">
+            <button type="button" (click)="toggleMute()" [attr.aria-pressed]="muted()">
+              {{ muted() ? t('player.muted') : t('player.sound') }}
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              [value]="volume()"
+              (input)="setVolume($event)"
+              [attr.aria-label]="t('player.volume')"
+            />
+            @if (fullscreenActive()) {
+              <button type="button" (click)="chatOpen.set(!chatOpen())" [attr.aria-pressed]="chatOpen()">
+                {{ t('player.chat') }}
+              </button>
+            }
+            @if (playerKind() === 'video' && url()) {
+              <button type="button" (click)="toggleFullscreen()">
+                {{ fullscreenActive() ? t('player.exitFullscreen') : t('player.fullscreen') }}
+              </button>
+            }
+          </span>
+        </div>
       </div>
-    } @else {
-      <audio
-        #player
-        [src]="url()"
-        controls
-        preload="auto"
-        (play)="onNativePlay()"
-        (pause)="onNativePause()"
-        (seeked)="onNativeSeeked()"
-        (volumechange)="onVolumeChange()"
-        (loadedmetadata)="onLoadedMetadata()"
-        (timeupdate)="onTimeUpdate()"
-        (ended)="onEnded()"
-        (error)="onMediaError()"
-      ></audio>
-    }
+
+      @if (fullscreenActive() && chatOpen()) {
+        <!-- Même discussion que sur la page (messages gardés par SyncService). -->
+        <app-chat class="in-stage" />
+      }
+    </div>
 
     @if (needsGesture()) {
       <button type="button" class="gesture" (click)="enableSound()">{{ t('player.join') }}</button>
     }
-
-    <!-- Une seule rangée : commandes du salon, position, réglages locaux. -->
-    <div class="controls">
-      <button type="button" (click)="skip(-10)" [disabled]="!online()" [attr.aria-label]="t('player.back10')">
-        −10 s
-      </button>
-      <button type="button" class="main" (click)="togglePlay()" [disabled]="!online()">
-        {{ paused() ? t('player.play') : t('player.pause') }}
-      </button>
-      <button type="button" (click)="skip(10)" [disabled]="!online()" [attr.aria-label]="t('player.forward10')">
-        +10 s
-      </button>
-
-      <div class="timeline">
-        <span aria-hidden="true">{{ formatTime(shownPosition()) }}</span>
-        <input
-          type="range"
-          min="0"
-          step="0.1"
-          [max]="duration()"
-          [value]="shownPosition()"
-          [disabled]="!online() || duration() === 0"
-          (input)="onScrub($event)"
-          (change)="onScrubEnd($event)"
-          [attr.aria-label]="t('player.position')"
-          [attr.aria-valuetext]="
-            t('player.positionOf', { position: formatTime(shownPosition()), duration: formatTime(duration()) })
-          "
-        />
-        <span aria-hidden="true">{{ formatTime(duration()) }}</span>
-      </div>
-
-      <span class="local">
-        <button type="button" (click)="toggleMute()" [attr.aria-pressed]="muted()">
-          {{ muted() ? t('player.muted') : t('player.sound') }}
-        </button>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          [value]="volume()"
-          (input)="setVolume($event)"
-          [attr.aria-label]="t('player.volume')"
-        />
-        @if (playerKind() === 'video' && url()) {
-          <button type="button" (click)="fullscreen()">{{ t('player.fullscreen') }}</button>
-        }
-      </span>
-    </div>
 
     @if (waitingFor().length > 0) {
       <p class="message loading" role="status">{{ t('player.waitingFor', { names: waitingNames() }) }}</p>
