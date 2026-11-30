@@ -1583,16 +1583,61 @@ describe('SyncPlayerComponent', () => {
       expect(typed()).toEqual([]);
     });
 
-    it('espace : lecture / pause ; flèches : ±10 s pour tout le salon', () => {
+    it('espace : lecture / pause ; flèches : ±5 s ; J / L : ±10 s, pour tout le salon', () => {
       expect(key(element, ' ').defaultPrevented).toBe(true);
       key(element, 'ArrowRight');
       key(element, 'ArrowLeft');
+      key(element, 'l');
+      key(element, 'J');
 
       expect(typed()).toEqual([
         { type: 'play' },
+        { type: 'seek', position: 35 },
+        { type: 'seek', position: 25 },
         { type: 'seek', position: 40 },
         { type: 'seek', position: 20 },
       ]);
+    });
+
+    it('fonctionne partout sur la page, pas seulement sur la vidéo', () => {
+      const event = key(document.body, ' ');
+
+      expect(event.defaultPrevented).toBe(true); // la page ne défile pas
+      expect(typed()).toEqual([{ type: 'play' }]);
+    });
+
+    it('flèches haut / bas : volume local par pas de 5 %, sans commande au salon ; M : son coupé', () => {
+      component.volume.set(0.5);
+      key(document.body, 'ArrowUp');
+      expect(component.volume()).toBe(0.55);
+      expect(fake.volume).toBe(0.55);
+      key(document.body, 'ArrowDown');
+      key(document.body, 'ArrowDown');
+      expect(component.volume()).toBe(0.45);
+
+      key(document.body, 'm');
+      expect(fake.muted).toBe(true);
+      key(document.body, 'ArrowUp'); // monter le son le rétablit
+      expect(fake.muted).toBe(false);
+
+      component.volume.set(1);
+      key(document.body, 'ArrowUp');
+      expect(component.volume()).toBe(1); // jamais au-delà de 100 %
+      expect(typed()).toEqual([]);
+    });
+
+    it('les flèches marchent aussi après un clic sur un bouton du lecteur', () => {
+      key(host().querySelector('.controls button')!, 'ArrowRight');
+
+      expect(typed()).toEqual([{ type: 'seek', position: 35 }]);
+    });
+
+    it('avec Ctrl / Cmd / Alt, la touche reste au navigateur', () => {
+      const event = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(typed()).toEqual([]);
     });
 
     it('F : plein écran du cadre', () => {
@@ -1604,9 +1649,23 @@ describe('SyncPlayerComponent', () => {
       expect(stage.requestFullscreen).toHaveBeenCalled();
     });
 
-    it('pendant une saisie (curseur, discussion) ou sur un bouton, les touches ne pilotent pas le lecteur', () => {
+    it('pendant une saisie (curseur, discussion) ou espace sur un bouton, les touches ne pilotent pas le lecteur', () => {
       const event = key(host().querySelector('.timeline input')!, ' ');
+      key(host().querySelector('.timeline input')!, 'ArrowRight');
       key(host().querySelector('.controls button')!, ' ');
+      const textarea = document.createElement('textarea');
+      document.body.appendChild(textarea);
+      key(textarea, 'ArrowLeft');
+      key(textarea, ' ');
+      textarea.remove();
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(typed()).toEqual([]);
+    });
+
+    it('sans média dans le lecteur, les touches gardent leur effet normal (défilement)', () => {
+      receive(null);
+      const event = key(document.body, ' ');
 
       expect(event.defaultPrevented).toBe(false);
       expect(typed()).toEqual([]);

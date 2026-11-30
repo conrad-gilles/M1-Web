@@ -103,7 +103,6 @@
       [class.idle]="controlsIdle() && !paused()"
       (mousemove)="wake()"
       (touchstart)="wake()"
-      (keydown)="onKey($event)"
     >
       <div class="screen">
         @if (!url() && !liveStream()) {

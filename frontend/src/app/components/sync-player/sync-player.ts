@@ -67,7 +67,12 @@ const PAUSED_TOLERANCE = 0.05;
 const HAVE_METADATA = 1;
 /** HTMLMediaElement.HAVE_FUTURE_DATA : assez de données pour continuer à lire. */
 const HAVE_FUTURE_DATA = 3;
+/** Boutons ±10 s, et touches J / L. */
 const SKIP_SECONDS = 10;
+/** Flèches gauche / droite. */
+const ARROW_SKIP_SECONDS = 5;
+/** Flèches haut / bas : volume (local) par pas de 5 %. */
+const VOLUME_STEP = 0.05;
 /** Explication affichée selon la raison de l'échec d'un partage direct. */
 const P2P_ERRORS: Record<P2pError['code'], TranslationKey> = {
   offline: 'player.p2pOffline',
@@ -273,6 +278,8 @@ export class SyncPlayerComponent implements OnDestroy {
 
     document.addEventListener('fullscreenchange', this.onFullscreenChange);
     document.addEventListener('dblclick', this.onDocumentDoubleClick, true);
+    // Raccourcis clavier partout sur la page du salon (hors saisie) : voir onKey.
+    document.addEventListener('keydown', this.onDocumentKey);
     // Discussion : chaque message qui arrive pendant le plein écran apparaît
     // par-dessus la vidéo (jamais l'historique, ni ceux d'avant le plein écran).
     this.sync.chatMessage$.pipe(takeUntilDestroyed()).subscribe((message) => this.showMessage(message));
@@ -339,6 +346,7 @@ export class SyncPlayerComponent implements OnDestroy {
     this.toastTimers.forEach(clearTimeout);
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
     document.removeEventListener('dblclick', this.onDocumentDoubleClick, true);
+    document.removeEventListener('keydown', this.onDocumentKey);
     this.releaseLocalFile();
   }
 
@@ -622,25 +630,45 @@ export class SyncPlayerComponent implements OnDestroy {
   }
 
   /**
-   * Raccourcis clavier dans le cadre du lecteur (aussi en plein écran) :
-   * espace ou K lecture/pause, flèches ±10 s, F plein écran. Ignorés pendant
-   * la saisie (discussion, curseurs) et sur un bouton (l'espace le clique déjà).
+   * Raccourcis clavier, partout sur la page du salon (aussi en plein écran) :
+   * - espace ou K : lecture / pause pour tout le salon ;
+   * - flèches gauche / droite : −5 / +5 s ; J / L : −10 / +10 s ;
+   * - flèches haut / bas : volume (local, +/− 5 %) ; M : son coupé ; F : plein écran.
+   * Ignorés pendant une saisie (discussion, titre, filtre, curseurs), avec
+   * Ctrl / Cmd / Alt, et sans média chargé. Sur un bouton, l'espace le clique
+   * déjà : seule cette touche y est laissée au bouton.
    */
   onKey(event: KeyboardEvent): void {
-    const target = event.target as HTMLElement;
-    if (event.ctrlKey || event.metaKey || event.altKey || target.closest('input, textarea, button, select')) return;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !this.media()) return;
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+    if ((event.key === ' ' || event.key === 'Enter') && target?.closest('button, a')) return;
     const actions: Record<string, () => void> = {
       ' ': () => this.togglePlay(),
       k: () => this.togglePlay(),
-      ArrowLeft: () => this.skip(-SKIP_SECONDS),
-      ArrowRight: () => this.skip(SKIP_SECONDS),
+      ArrowLeft: () => this.skip(-ARROW_SKIP_SECONDS),
+      ArrowRight: () => this.skip(ARROW_SKIP_SECONDS),
+      j: () => this.skip(-SKIP_SECONDS),
+      l: () => this.skip(SKIP_SECONDS),
+      ArrowUp: () => this.changeVolume(VOLUME_STEP),
+      ArrowDown: () => this.changeVolume(-VOLUME_STEP),
+      m: () => this.toggleMute(),
       f: () => this.toggleFullscreen(),
     };
     const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
     if (!action) return;
-    event.preventDefault();
+    event.preventDefault(); // pas de défilement de la page (espace, flèches)
     this.wake();
     action();
+  }
+  private readonly onDocumentKey = (event: KeyboardEvent) => this.onKey(event);
+
+  /** Volume local (pas celui des autres), borné entre 0 et 1 ; monter le son le rétablit. */
+  private changeVolume(delta: number): void {
+    const volume = Math.round(Math.min(1, Math.max(0, this.volume() + delta)) * 100) / 100;
+    this.volume.set(volume);
+    if (delta > 0) this.muted.set(false);
+    this.applyVolume();
   }
 
   /**

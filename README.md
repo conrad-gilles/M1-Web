@@ -101,9 +101,11 @@ chacun doit d'abord choisir sa copie.
 
 Le lecteur a **un seul jeu de contrôles**, le même en plein écran : ±10 s,
 lecture / pause, barre de temps, volume, plein écran. Un clic sur l'image met
-en pause ou relance, un double-clic passe en plein écran. Au clavier (sur la
-vidéo) : espace ou K pour lecture / pause, flèches pour ±10 s, F pour le plein
-écran. Les touches multimédia et le casque fonctionnent aussi. Tout cela pilote
+en pause ou relance, un double-clic passe en plein écran. Au clavier, partout
+sur la page du salon (sauf pendant une saisie) : espace ou K pour lecture /
+pause, flèches gauche / droite pour −5 / +5 s, J / L pour −10 / +10 s, flèches
+haut / bas pour le volume (le sien seulement), M pour couper le son, F pour le
+plein écran. Les touches multimédia et le casque fonctionnent aussi. Tout cela pilote
 **tout le salon** ; le volume reste propre à chaque participant. En plein
 écran, les contrôles passent par-dessus le bas de la vidéo et se cachent après
 3 s sans bouger la souris pendant la lecture.

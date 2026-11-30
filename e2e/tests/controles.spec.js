@@ -79,9 +79,10 @@ test("pas de contrôles natifs : clic sur l'image (pause, lecture), tout le salo
   expect(await gap(alex, sam)).toBeLessThan(0.5);
 });
 
-test("au clavier sur la vidéo : espace pour pause / lecture, flèche gauche −10 s", async ({ page, browser }) => {
+test("au clavier, n'importe où sur la page : espace pour pause / lecture, flèche gauche −5 s", async ({ page, browser }) => {
   const { alex, sam } = await roomWithVideo(page, browser);
-  await alex.locator("app-sync-player video").focus();
+  // Pas besoin de cliquer sur la vidéo : le focus est sur la page.
+  await alex.locator(".room-bar h1.code").click();
 
   await alex.keyboard.press("Space");
   await expect.poll(async () => (await player(sam)).paused).toBe(true);
@@ -95,6 +96,22 @@ test("au clavier sur la vidéo : espace pour pause / lecture, flèche gauche −
   await alex.keyboard.press("Space");
   await expect.poll(async () => (await player(sam)).paused).toBe(false);
   expect(await gap(alex, sam)).toBeLessThan(0.5);
+});
+
+test("flèches haut / bas : volume de chacun, sans toucher celui des autres", async ({ page, browser }) => {
+  const { alex, sam } = await roomWithVideo(page, browser);
+  const volume = (who) => who.evaluate(() => document.querySelector("app-sync-player video").volume);
+  await alex.locator(".room-bar h1.code").click(); // hors des champs de saisie
+
+  await alex.keyboard.press("ArrowDown");
+  await alex.keyboard.press("ArrowDown");
+  await expect.poll(() => volume(alex)).toBeCloseTo(0.9, 5);
+  expect(await volume(sam)).toBe(1);
+  // La page ne défile pas avec les flèches.
+  expect(await alex.evaluate(() => window.scrollY)).toBe(0);
+
+  await alex.keyboard.press("ArrowUp");
+  await expect.poll(() => volume(alex)).toBeCloseTo(0.95, 5);
 });
 
 test("en plein écran : les contrôles restent là et pilotent le salon", async ({ page, browser }) => {
