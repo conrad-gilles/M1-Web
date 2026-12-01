@@ -116,7 +116,7 @@ export const FR = {
 
   // --- Accueil --------------------------------------------------------------
   'home.title': 'Le même média, au même instant',
-  'home.lead': 'Créez un salon, partagez son code : tout le monde suit la même lecture. Aucun compte.',
+  'home.lead': 'Créez un salon, partagez son code : tout le monde suit la même lecture. Aucun compte nécessaire.',
   'home.closed': 'Ce salon a été fermé ou a expiré.',
   'home.inRoom': 'Vous êtes dans le salon',
   'home.goBack': 'Y retourner',
@@ -473,7 +473,7 @@ export const EN: Record<TranslationKey, string> = {
   'avatar.green': 'green',
 
   'home.title': 'The same media, at the same moment',
-  'home.lead': 'Create a room, share its code: everyone follows the same playback. No account.',
+  'home.lead': 'Create a room, share its code: everyone follows the same playback. No account needed.',
   'home.closed': 'This room was closed or has expired.',
   'home.inRoom': 'You are in room',
   'home.goBack': 'Go back',

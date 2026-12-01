@@ -3,8 +3,8 @@
 Une « watch party » : un participant ajoute un fichier audio ou vidéo,
 partage le **code du salon**, et tout le monde lit le même média au même
 instant. Lecture, pause et déplacement sont synchronisés, sans compte :
-un nom d'affichage suffit. Un compte (facultatif) est en préparation sur la
-branche `comptes`.
+un nom d'affichage suffit. Un compte facultatif ajoute une bibliothèque perso
+et un profil (voir « Comptes » plus bas).
 
 Projet du cours Technologies Web (M1 Informatique), construit à partir de
 l'application des TP. Les TP eux-mêmes restent sur la branche `main`.

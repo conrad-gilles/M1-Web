@@ -94,12 +94,20 @@ npm install --legacy-peer-deps
 
 ## 3. Open a room
 
-There are no accounts anymore. On the home page, enter a display name and
+No account is needed: on the home page, enter a display name and
 create a room, then share its 6-character code (or the room link). Others join
 with the code and a display name. The session belongs to the whole browser:
 several tabs on the room are the same participant, and the host keeps their
 rights after closing and reopening the tab. To test alone with several
 participants, use a private window or another browser.
+
+An account is optional (« Se connecter » in the header): username and password,
+no email. It adds a personal library (« Ma bibliothèque ») and a profile
+(« Mon compte »).
+
+**After pulling changes, restart the backend** (`Ctrl + C`, then `npm start`):
+`ng serve` reloads the frontend by itself, the backend does not. A new API
+route answers « Ressource inconnue » until the backend is restarted.
 
 ## 4. Stop the servers
 

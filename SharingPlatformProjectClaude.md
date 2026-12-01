@@ -17,8 +17,9 @@ commands, peer to peer, so no file has to be hosted at all.
 
 **Goals (v1)**
 - Upload audio, then video, once; files are stored in a single place.
-- Rooms joined with a **simple code, no accounts**: the host creates a room and shares its code; anyone
-  who enters it joins with just a display name and can play the room's media.
+- Rooms joined with a **simple code, no account needed**: the host creates a room and shares its code;
+  anyone who enters it joins with just a display name and can play the room's media. Accounts are
+  optional (December 2026, §10): they add a personal library and a profile, never a requirement.
 - **Everything synced:** when anyone plays, pauses or seeks, everyone sees it and follows (§5).
 - Progressive streaming with seeking.
 - Synchronized playback in a room, within about 0.5 s between participants in different places.
@@ -74,12 +75,14 @@ commands, peer to peer, so no file has to be hosted at all.
 ```
 
 - The API stores metadata and room state. Files live in object storage.
-- **No accounts.** The host creates a room and gets a short code (6 characters, for example `K7P2QX`,
+- **No account needed** (accounts are optional, §10). The host creates a room and gets a short code (6 characters, for example `K7P2QX`,
   without look-alike characters such as `0`/`O`). Others join with the code and a display name. The
   server then gives each browser a signed **room token**, scoped to that room, which it uses for the API,
   the WebSocket and media URLs. The host's browser also keeps a secret host token.
 - Media belongs to a **room**, not to a person. When a room has been inactive for a while (for example
   24 h), it expires and its files are deleted from storage, which keeps the free 10 GB from filling up.
+  Exception: a media added from an account's personal library points to the library's file, which
+  stays until it is deleted from the library (§11.1).
 - The browser streams **directly from storage** with a short-lived signed URL. The Node server never
   relays the media bytes, so it uses no bandwidth on the API host.
 - Sync messages travel through the server over a WebSocket. The server is the single source of truth.
@@ -422,12 +425,20 @@ Sources: [Render Blueprint reference](https://render.com/docs/blueprint-spec),
 
 ## 8. Security and privacy
 
-- **Access rule (no accounts):** knowing the room code is what grants access. A browser may stream a
+- **Access rule (no account needed):** knowing the room code is what grants access. A browser may stream a
   file only with a room token for the room that contains it, checked on the server. This replaces the
   current `ownerId` filtering.
 - **Room codes are short, so they must be hard to guess by brute force:** limit join attempts per IP
   address, let rooms expire after inactivity, and let the host change the code if it leaks. Anyone with
-  the code can join; that is the intended trade-off of "no accounts".
+  the code can join; that is the intended trade-off of "no account needed".
+- **Optional accounts** (details in `Documentation/API_CONTRACT.md`, « Comptes » and « Bibliothèque
+  perso »): passwords hashed with bcrypt (12 rounds), never logged nor returned; session in an
+  `HttpOnly`, `SameSite=Lax` cookie (`Secure` over HTTPS) holding a `typ: "user"` JWT, separate from the
+  room token; state-changing JSON routes refuse other content types and multipart uploads refuse
+  `Sec-Fetch-Site: cross-site` (CSRF); the same 401 for an unknown username and a wrong password, with a
+  decoy bcrypt compare so timing reveals nothing; failed logins limited per IP and per username; the
+  current password is required to change it or delete the account; another account's library item
+  answers 404; the ✓ badge in rooms comes from the verified cookie, never from the request body.
 - **Media URLs:** short-lived and scoped to a single file. If the URL expires during playback, the next
   Range request fails and playback stops once the buffer is empty. The lifetime must cover the media
   duration plus a margin, or the client must refresh the URL.
@@ -550,7 +561,9 @@ variables are set; the round trip was checked against the real bucket. The five 
 set on Render since 30 November 2026; checked in production: upload, presigned URL (200, Range 206),
 CORS for the Render origin, download, and the file removed from the bucket when the room is deleted.
 Phases 3.5 to 3.7 are partly done (video types, in-browser conversion,
-see below).
+see below). **Optional accounts are implemented (December 2026, branch `comptes`, steps 1 to 6 below):**
+sign-up and login, profile, password change and account deletion, accounts shown in rooms (✓), and the
+personal library (server and interface).
 
 | Item | Where |
 |---|---|
@@ -624,7 +637,19 @@ Choices made while implementing, to review:
     upload is not blocked (§10).
   - The converted file is uploaded as `name.mp4`, so the library shows `.mp4` as the original name.
 - **Existing data:** tracks and users created before these phases stay in their old MongoDB
-  collections and are no longer read.
+  collections and are no longer read. Accounts live in a new `accounts` collection.
+- **Accounts (December 2026):**
+  - No email, so no address check and no password recovery: the sign-up page says so.
+  - Usernames are unique without case and can never change; display names are free (a guest may
+    use an account's name; the ✓ badge tells them apart).
+  - The ✓ badge is decided when entering the room: logging out later does not remove it, and logging
+    in or out never makes anyone leave a room.
+  - A new password closes every other session (`tokenVersion`); this browser gets a new cookie.
+  - Library: 2 GB of uploaded files per account (`LIBRARY_QUOTA_MB`); local files keep their name or
+    path inside the chosen folder, size, last modified and duration, because browsers never expose a
+    file's full path, so the file is picked again when it is played. Adding an item to a room points
+    to the same file; closing or expiring the room keeps it; deleting the item removes it from every
+    room; deleting the account removes the whole library.
 
 ## 12. Documentation to add as the project grows
 
