@@ -2,6 +2,7 @@
   @if (user(); as current) {
     <h1>{{ t('profile.title') }}</h1>
     <p class="username">{{ t('profile.username', { username: current.username }) }}</p>
+    <a class="library-link" routerLink="/bibliotheque">{{ t('app.library') }}</a>
 
     <!-- Profil : nom affiché et couleur de l'avatar. -->
     <article class="card">

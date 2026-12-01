@@ -181,6 +181,8 @@ describe('AppComponent', () => {
       expect(avatar.getAttribute('aria-hidden')).toBe('true');
       expect(account.querySelector('.account-name')?.textContent).toBe('éloïse');
       expect(spoken(account.querySelector('.logout')!)).toBe('Se déconnecter');
+      // Lien vers la bibliothèque (caché sur téléphone, où il est sur « Mon compte »).
+      expect(links()).toContainEqual({ text: 'Ma bibliothèque', href: '/bibliotheque' });
       expect(account.querySelector('.logout .icon')?.getAttribute('aria-hidden')).toBe('true');
       expect(root().querySelector('.login-link')).toBeNull();
     });

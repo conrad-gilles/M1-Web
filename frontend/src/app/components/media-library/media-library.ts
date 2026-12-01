@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -8,6 +8,9 @@ import { MediaService } from '../../shared/services/media.service';
 import { VideoConverterService } from '../../shared/services/video-converter.service';
 import { formatDuration } from '../../shared/local-media/local-media';
 import { I18nService } from '../../shared/i18n/i18n.service';
+import { AuthService } from '../../shared/services/auth.service';
+import { LibraryService } from '../../shared/services/library.service';
+import { LibraryPickerComponent } from '../library-picker/library-picker';
 import { LocalMediaComponent } from '../local-media/local-media';
 import { P2pShareComponent } from '../p2p-share/p2p-share';
 import { readFolder } from '../../shared/local-media/local-folder';
@@ -54,7 +57,7 @@ const SNACKBAR_DURATION = 5000;
 /** Upload, paginated list and deletion of the media files of a room. */
 @Component({
   selector: 'app-media-library',
-  imports: [ReactiveFormsModule, LocalMediaComponent, P2pShareComponent],
+  imports: [ReactiveFormsModule, LibraryPickerComponent, LocalMediaComponent, P2pShareComponent],
   templateUrl: './media-library.html',
   styleUrl: './media-library.css',
 })
@@ -62,6 +65,12 @@ export class MediaLibraryComponent {
   private readonly service = inject(MediaService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly converter = inject(VideoConverterService);
+  private readonly library = inject(LibraryService);
+  /** Compte connecté : onglet « Ma bibliothèque » et case « Garder ». */
+  readonly user = inject(AuthService).user;
+  /** Envoi gardé aussi dans la bibliothèque perso (compte connecté seulement). */
+  readonly keep = new FormControl(false, { nonNullable: true });
+  private readonly picker = viewChild(LibraryPickerComponent);
   private readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
   readonly server = this.i18n.server;
@@ -125,6 +134,10 @@ export class MediaLibraryComponent {
 
   constructor() {
     this.load();
+    // Déconnexion pendant que l'onglet « Ma bibliothèque » est ouvert : retour à l'envoi.
+    effect(() => {
+      if (!this.user()) untracked(() => this.tab() === 'library' && this.tab.set('upload'));
+    });
   }
 
   choose(event: Event): void {
@@ -278,6 +291,10 @@ export class MediaLibraryComponent {
 
   private send(file: File, title: string): void {
     this.uploadState.set({ status: 'uploading', percent: 0 });
+    if (this.keep.value && this.user()) {
+      this.sendToLibrary(file, title);
+      return;
+    }
 
     this.service.upload(file, title).subscribe({
       next: (event) => {
@@ -310,6 +327,46 @@ export class MediaLibraryComponent {
           message: this.extractErrorMessage(error, this.t('upload.failed')),
         });
       },
+    });
+  }
+
+  /**
+   * « Garder aussi dans ma bibliothèque » : le fichier va dans la bibliothèque
+   * du compte, puis il est ajouté au salon sans être renvoyé. Supprimer le
+   * salon ne le supprimera pas.
+   */
+  private sendToLibrary(file: File, title: string): void {
+    const failed = (error: HttpErrorResponse) => {
+      console.error('[MediaLibrary] Envoi dans la bibliothèque impossible', error.status);
+      this.title.enable();
+      this.uploadState.set({ status: 'error', message: this.extractErrorMessage(error, this.t('upload.failed')) });
+    };
+    this.library.upload(file, title).subscribe({
+      next: (event) => {
+        if (event.type === HttpEventType.UploadProgress) {
+          const percent = event.total ? Math.round((100 * event.loaded) / event.total) : null;
+          this.uploadState.set({ status: 'uploading', percent });
+          return;
+        }
+        if (event.type !== HttpEventType.Response || !event.body) return;
+        this.library.addToRoom(event.body.id).subscribe({
+          next: (media) => {
+            console.debug('[MediaLibrary] Gardé dans la bibliothèque et ajouté au salon', media.id);
+            this.title.enable();
+            this.title.setValue('');
+            this.file = undefined;
+            this.fileWarning.set('');
+            const input = this.fileInput()?.nativeElement;
+            if (input) input.value = '';
+            this.uploadState.set({ status: 'success', title: media.title });
+            this.page.set(1);
+            this.load();
+            this.picker()?.load(); // l'onglet « Ma bibliothèque » montre le nouvel élément
+          },
+          error: failed,
+        });
+      },
+      error: failed,
     });
   }
 
@@ -430,8 +487,11 @@ export class MediaLibraryComponent {
     { id: 'upload', label: 'library.tabUpload' },
     { id: 'local', label: 'library.tabLocal' },
     { id: 'p2p', label: 'library.tabP2p' },
+    { id: 'library', label: 'mylib.tab' },
   ] as const;
   readonly tab = signal<(typeof this.tabs)[number]['id']>('upload');
+  /** Onglets affichés : « Ma bibliothèque » seulement pour un compte connecté. */
+  readonly visibleTabs = computed(() => this.tabs.filter((item) => item.id !== 'library' || this.user()));
 
   /** Un média local vient d'être ajouté : il apparaît en tête de la première page. */
   onLocalDeclared(): void {

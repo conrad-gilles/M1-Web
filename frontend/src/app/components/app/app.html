@@ -16,6 +16,8 @@
       }
     }
     @if (auth.user(); as user) {
+      <!-- Sur téléphone, la bibliothèque s'ouvre depuis « Mon compte » (place comptée). -->
+      <a class="library-link" routerLink="/bibliotheque">{{ t('app.library') }}</a>
       <span class="account">
         <!-- Avatar et nom : lien vers « Mon compte » (sur téléphone, l'avatar seul). -->
         <a class="account-link" routerLink="/profil" [attr.aria-label]="t('app.account', { name: user.displayName })">

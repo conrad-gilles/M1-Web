@@ -2,8 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideRouter } from '@angular/router';
 import { Page } from '../../shared/models/page.model';
 import { Media } from '../../shared/models/media.model';
+import { AuthService } from '../../shared/services/auth.service';
 import { VideoConverterService } from '../../shared/services/video-converter.service';
 import { MediaLibraryComponent } from './media-library';
 
@@ -66,6 +68,7 @@ describe('MediaLibraryComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]), // lien « Gérer ma bibliothèque » de l'onglet bibliothèque
         { provide: MatSnackBar, useValue: snackBar },
         // Le vrai convertisseur charge FFmpeg (WebAssembly) : testé de bout en bout.
         { provide: VideoConverterService, useValue: converter },
@@ -170,6 +173,109 @@ describe('MediaLibraryComponent', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).querySelectorAll('.list-panel .media-card').length).toBe(2);
+    });
+  });
+
+  describe('compte connecté : bibliothèque perso', () => {
+    const tabs = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const root = () => fixture.nativeElement as HTMLElement;
+    const libraryList = () => http.expectOne((req) => req.method === 'GET' && req.url === '/api/library');
+    const login = () =>
+      TestBed.inject(AuthService).user.set({ id: 'u1', username: 'Reese', displayName: 'Reese', avatarColor: 'teal', createdAt: '' });
+    const emptyLibrary = { items: [], page: 1, limit: 5, total: 0, pages: 1, usedBytes: 0, quotaBytes: 1 };
+    /** Connecté avant l'ouverture : l'onglet bibliothèque lit la bibliothèque. */
+    const createLoggedIn = () => {
+      login();
+      create();
+      libraryList().flush(emptyLibrary);
+      fixture.detectChanges();
+    };
+
+    it('invité : ni onglet « Ma bibliothèque », ni case « Garder »', () => {
+      create();
+
+      expect(tabs().map((tab) => tab.textContent?.trim())).not.toContain('Ma bibliothèque');
+      expect(root().querySelector('#panel-library')).toBeNull();
+      expect(root().querySelector('.keep')).toBeNull();
+    });
+
+    it('connecté : quatrième onglet avec la bibliothèque, et case « Garder » dans l’envoi', () => {
+      createLoggedIn();
+
+      expect(tabs().map((tab) => tab.textContent?.trim())).toEqual([
+        'Envoyer',
+        'Fichier local',
+        'En direct (P2P)',
+        'Ma bibliothèque',
+      ]);
+      tabs()[3].click();
+      fixture.detectChanges();
+      expect(root().querySelector<HTMLElement>('#panel-library')?.hidden).toBe(false);
+      expect(root().querySelector('#panel-library app-library-picker')).not.toBeNull();
+      expect(root().querySelector('.keep')?.textContent?.trim()).toBe('Garder aussi dans ma bibliothèque');
+      expect(component.keep.value).toBe(false); // décochée par défaut
+    });
+
+    it('déconnexion pendant que l’onglet bibliothèque est ouvert : retour à « Envoyer »', () => {
+      createLoggedIn();
+      tabs()[3].click();
+      fixture.detectChanges();
+
+      TestBed.inject(AuthService).user.set(null);
+      fixture.detectChanges();
+
+      expect(component.tab()).toBe('upload');
+      expect(tabs()).toHaveLength(3);
+    });
+
+    it('« Garder » cochée : envoi dans la bibliothèque, puis ajout au salon, sans /api/media', () => {
+      createLoggedIn();
+      component.file = new File(['abc'], 'song.mp3', { type: 'audio/mpeg' });
+      component.title.setValue('Mon titre');
+      component.keep.setValue(true);
+
+      component.upload();
+      const upload = http.expectOne((req) => req.method === 'POST' && req.url === '/api/library');
+      expect((upload.request.body as FormData).get('title')).toBe('Mon titre');
+      upload.event({ type: HttpEventType.UploadProgress, loaded: 1, total: 2 });
+      expect(component.uploadState()).toEqual({ status: 'uploading', percent: 50 });
+      upload.flush({ id: 'l1', title: 'Mon titre' });
+
+      http.expectOne({ method: 'POST', url: '/api/library/l1/add-to-room' }).flush(track('m1', 'Mon titre'));
+      expect(component.uploadState()).toEqual({ status: 'success', title: 'Mon titre' });
+      expectList(1).flush(page([track('m1', 'Mon titre')]));
+      libraryList().flush(emptyLibrary); // l'onglet bibliothèque est relu
+      // http.verify() (afterEach) : aucune requête vers /api/media en POST.
+    });
+
+    it('« Garder » non cochée : envoi normal au salon', () => {
+      createLoggedIn();
+      component.file = new File(['abc'], 'song.mp3', { type: 'audio/mpeg' });
+
+      component.upload();
+      http.expectOne((req) => req.method === 'POST' && req.url === '/api/media').flush(track('m2'));
+      expectList(1).flush(page([track('m2')]));
+    });
+
+    it('« Garder » : bibliothèque pleine, message du serveur, formulaire rendu', () => {
+      createLoggedIn();
+      component.file = new File(['abc'], 'song.mp3', { type: 'audio/mpeg' });
+      component.keep.setValue(true);
+
+      component.upload();
+      http
+        .expectOne((req) => req.method === 'POST' && req.url === '/api/library')
+        .flush(
+          { message: 'Bibliothèque pleine (2 Go par compte) : supprimez des éléments' },
+          { status: 413, statusText: 'Payload Too Large' },
+        );
+
+      expect(component.uploadState()).toEqual({
+        status: 'error',
+        message: 'Bibliothèque pleine (2 Go par compte) : supprimez des éléments',
+      });
+      expect(component.title.enabled).toBe(true);
     });
   });
 

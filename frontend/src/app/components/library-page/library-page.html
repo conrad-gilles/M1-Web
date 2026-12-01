@@ -1,0 +1,101 @@
+<section class="my-library">
+  <h1>{{ t('mylib.title') }}</h1>
+  <p class="intro">{{ t('mylib.intro') }}</p>
+
+  <!-- Espace utilisé par les fichiers envoyés (les fichiers locaux n'en prennent pas). -->
+  @if (quotaBytes() > 0) {
+    <div class="usage">
+      <progress [value]="usedBytes()" [max]="quotaBytes()" [attr.aria-label]="t('mylib.usageLabel')"></progress>
+      <span>{{ t('mylib.usage', { used: size(usedBytes()), quota: size(quotaBytes()) }) }}</span>
+    </div>
+  }
+
+  <div class="columns">
+    <article class="card">
+      <h2>{{ t('mylib.uploadTitle') }}</h2>
+      <label>{{ t('upload.titleField') }}<input [formControl]="title" /></label>
+      <label>
+        {{ t('upload.file') }}
+        <input #fileInput type="file" accept="audio/*,video/*,.mov,.avi,.mkv" [disabled]="busy() !== null" (change)="choose($event)" />
+      </label>
+      <button type="button" (click)="upload()" [disabled]="!file || busy() !== null">
+        {{ busy() === 'converting' ? t('upload.converting') : busy() === 'upload' ? t('upload.sending') : t('upload.send') }}
+      </button>
+      @if (busy() === 'upload' || busy() === 'converting') {
+        <progress [attr.value]="uploadPercent()" max="100" [attr.aria-label]="t('upload.progress')"></progress>
+      }
+      @if (uploadStatus(); as status) {
+        <p class="message" [class.ok]="status.kind === 'ok'" [class.error]="status.kind === 'error'" role="status">
+          {{ server(status.text) }}
+        </p>
+      }
+
+      <h2 class="local-title">{{ t('mylib.localTitle') }}</h2>
+      <p class="hint">{{ t('mylib.localInfo') }}</p>
+      <label>
+        {{ t('mylib.localFile') }}
+        <input type="file" accept="audio/*,video/*,.mkv,.mov,.avi" [disabled]="busy() !== null" (change)="keepLocal($event)" />
+      </label>
+      @if (localStatus(); as status) {
+        <p class="message" [class.ok]="status.kind === 'ok'" [class.error]="status.kind === 'error'" role="status">
+          {{ server(status.text) }}
+        </p>
+      }
+    </article>
+
+    <article class="card list">
+      <label>
+        {{ t('mylib.search') }}
+        <input type="search" [formControl]="search" [placeholder]="t('mylib.searchPlaceholder')" />
+      </label>
+
+      @if (listError()) {
+        <p class="message error" role="alert">{{ server(listError()) }}</p>
+      }
+      @if (deleteStatus(); as status) {
+        <p class="message" [class.ok]="status.kind === 'ok'" [class.error]="status.kind === 'error'" role="status">
+          {{ server(status.text) }}
+        </p>
+      }
+
+      <ul class="items" [attr.aria-busy]="loading()">
+        @for (item of items(); track item.id) {
+          <li>
+            <div class="details">
+              <b>{{ item.title }}</b>
+              <small>
+                {{ item.source === 'upload' ? t('mylib.sourceUpload') : t('mylib.sourceLocal') }}
+                · {{ item.kind === 'video' ? t('library.video') : t('library.audio') }}
+                · {{ item.source === 'upload' ? size(item.size) : duration(item.duration ?? 0) }}
+                @if (item.originalName && item.originalName !== item.title) {
+                  · {{ item.originalName }}
+                }
+              </small>
+            </div>
+            <button
+              type="button"
+              class="danger"
+              (click)="remove(item)"
+              [disabled]="deletingId() !== null"
+              [attr.aria-label]="t('mylib.deleteLabel', { title: item.title })"
+            >
+              {{ t('mylib.delete') }}
+            </button>
+          </li>
+        } @empty {
+          @if (!loading()) {
+            <li class="empty">{{ query() ? t('mylib.noResult', { query: query() }) : t('mylib.empty') }}</li>
+          }
+        }
+      </ul>
+
+      @if (pages() > 1) {
+        <nav class="pager" [attr.aria-label]="t('library.pager')">
+          <button type="button" (click)="go(page() - 1)" [disabled]="page() <= 1">{{ t('library.previous') }}</button>
+          <span>{{ t('library.page', { page: page(), pages: pages() }) }}</span>
+          <button type="button" (click)="go(page() + 1)" [disabled]="page() >= pages()">{{ t('library.next') }}</button>
+        </nav>
+      }
+    </article>
+  </div>
+</section>

@@ -152,6 +152,20 @@ depuis « Se connecter » dans l'en-tête (pages `/connexion` et `/inscription`)
   Ces deux dernières actions demandent le mot de passe actuel. Le pseudo,
   lui, ne change pas.
 
+**Ma bibliothèque** (`/bibliotheque`, lien dans l'en-tête et sur « Mon
+compte ») garde vos médias d'un salon à l'autre :
+
+- **Fichiers envoyés** (2 Go par compte, l'espace utilisé est affiché) ou
+  **fichiers locaux**, dont seuls le nom, la taille et la durée sont gardés.
+  Le navigateur ne donne jamais l'emplacement exact d'un fichier : pour lire
+  un fichier local, on le choisit de nouveau dans le salon.
+- **Dans un salon**, l'onglet « Ma bibliothèque » ajoute un élément en un
+  clic, **sans renvoyer le fichier**. Dans l'onglet « Envoyer », la case
+  « Garder aussi dans ma bibliothèque » garde le fichier envoyé.
+- **Fermer un salon ne supprime pas** les fichiers de votre bibliothèque.
+  Supprimer un élément de la bibliothèque le retire aussi des salons où vous
+  l'aviez ajouté.
+
 Détails de sécurité (limites d'essais, réponses, cookie) : voir
 [API_CONTRACT.md](Documentation/API_CONTRACT.md), section « Comptes ».
 

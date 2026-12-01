@@ -77,6 +77,7 @@
   .language { margin-left: 0.25rem; }
   .theme-toggle { margin-left: 0.25rem; }
   .account-name { display: none; } /* l'avatar suffit, le nom est dans son libellé */
+  .library-link { display: none; } /* lien présent sur la page « Mon compte » */
 
   /* Compte : une icône à la place du texte, qui reste lu par les lecteurs
      d'écran ; zone de clic d'au moins 44 px. */
