@@ -186,6 +186,18 @@
                 >
                   ⬇
                 </button>
+              } @else if (canP2pDownload(track)) {
+                <!-- Fichier d'un autre participant : téléchargé directement depuis son appareil. -->
+                <button
+                  type="button"
+                  class="download p2p"
+                  (click)="p2pDownload(track)"
+                  [disabled]="p2pDownloading() !== null"
+                  [attr.title]="t('library.p2pDownloadTitle', { title: track.title, name: ownerName(track) })"
+                  [attr.aria-label]="t('library.p2pDownloadTitle', { title: track.title, name: ownerName(track) })"
+                >
+                  ⬇
+                </button>
               }
               <button
                 type="button"

@@ -165,6 +165,9 @@ export const FR = {
 
   // --- Bibliothèque -----------------------------------------------------------
   'library.title': 'Médias du salon',
+  'library.p2pDownloadTitle': 'Télécharger « {title} » directement depuis l’appareil de {name} (sans passer par le serveur)',
+  'library.p2pDownloadStarted': 'Téléchargement de « {title} » depuis l’appareil de {name}…',
+  'library.p2pDownloadNotShared': '{name} n’a plus ce fichier ouvert (page rechargée ?) : il doit le choisir de nouveau.',
   'tree.title': 'Fichiers par participant',
   'tree.search': 'Rechercher un fichier…',
   'tree.expandAll': 'Tout déplier',
@@ -439,6 +442,9 @@ export const EN: Record<TranslationKey, string> = {
     'This file lasts {actual}, the room’s one {expected}. Choose a copy of the same media (the name can differ, the duration must be the same).',
 
   'library.title': 'Room media',
+  'library.p2pDownloadTitle': 'Download “{title}” directly from {name}’s device (not through the server)',
+  'library.p2pDownloadStarted': 'Downloading “{title}” from {name}’s device…',
+  'library.p2pDownloadNotShared': '{name} no longer has this file open (page reloaded?): they need to pick it again.',
   'tree.title': 'Files by participant',
   'tree.search': 'Search a file…',
   'tree.expandAll': 'Expand all',

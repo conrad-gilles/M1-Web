@@ -1,3 +1,4 @@
+import { LocalFilesService } from '../services/local-files.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
@@ -67,7 +68,7 @@ describe('P2pService : requêtes du service worker', () => {
     const { replies } = request(service.pageId);
     await settle();
     expect(replies).toEqual([{ accept: true }]);
-    expect(stream).toHaveBeenCalledWith('m1', 100, null, expect.anything());
+    expect(stream).toHaveBeenCalledWith('m1', 100, null, expect.anything(), { low: false }); // lecture : priorité normale
 
     sink!.begin({ start: 100, end: 999, total: 1000 });
     sink!.chunk(new Uint8Array([1, 2, 3]).buffer);
@@ -126,6 +127,32 @@ describe('P2pService : requêtes du service worker', () => {
     // Pas de connexion créée : l'onglet qui partage ce média répondra.
     expect(sync.sendSignal).toHaveBeenCalledWith('sam', { error: 'not-shared', mediaId: 'pas-ici' });
     expect((service as unknown as { peers: Map<string, unknown> }).peers.size).toBe(0);
+  });
+
+  it('fichiers servis aux autres : les partages directs et les fichiers locaux donnés au salon, rien d’autre', () => {
+    const fileFor = (id: string) => (service as unknown as { fileFor(id: string): File | undefined }).fileFor(id);
+    const shared = new File(['a'], 'direct.mp4');
+    const local = new File(['b'], 'local.mp4');
+    service.share('p1', shared);
+    TestBed.inject(LocalFilesService).remember('loc', { file: local, info: { duration: 8, kind: 'video' } });
+
+    expect(fileFor('p1')).toBe(shared);
+    expect(fileFor('loc')).toBe(local);
+    expect(fileFor('autre')).toBeUndefined();
+  });
+
+  it('demande du service worker pour un téléchargement : transmise en faible priorité', async () => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => undefined;
+    (service as unknown as { onWorkerRequest(event: MessageEvent): void }).onWorkerRequest(
+      new MessageEvent('message', {
+        data: { type: 'p2p-range', page: service.pageId, mediaId: 'm1', start: 0, end: null, low: true },
+        ports: [port2],
+      }),
+    );
+    await settle();
+
+    expect(stream).toHaveBeenCalledWith('m1', 0, null, expect.anything(), { low: true });
   });
 
   it('média inconnu de cette page : erreur explicite', async () => {

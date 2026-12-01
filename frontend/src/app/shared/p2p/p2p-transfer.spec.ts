@@ -191,6 +191,35 @@ describe('p2p-transfer', () => {
     await first;
   });
 
+  it('téléchargement (faible priorité) : servi seulement quand aucune lecture n’attend', async () => {
+    const { sharer, viewer } = linkedChannels();
+    serveChannel(sharer as unknown as FileChannel, () => patternFile(MAX_RANGE_BYTES * 2));
+    const client = new FileClient(viewer as unknown as FileChannel);
+    sharer.bufferedAmount = HIGH_WATER_BYTES + 1;
+
+    const order: string[] = [];
+    const reading = client.range('m1', 0, CHUNK_BYTES * 3).then(() => order.push('lecture'));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    // Le téléchargement arrive après, mais ne passe pas devant la lecture.
+    const download = new Promise<void>((resolve, reject) =>
+      client.stream(
+        'm1',
+        MAX_RANGE_BYTES,
+        MAX_RANGE_BYTES + 10,
+        { begin: () => undefined, chunk: () => undefined, end: () => (order.push('téléchargement'), resolve()), error: reject },
+        { low: true },
+      ),
+    );
+    sharer.bufferedAmount = 0;
+    while (order.length < 2) {
+      sharer.emit('bufferedamountlow');
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+
+    expect(order).toEqual(['lecture', 'téléchargement']);
+    await Promise.all([reading, download]);
+  });
+
   it('une plage annulée par le lecteur n’est plus envoyée', async () => {
     const { sharer, viewer } = linkedChannels();
     serveChannel(sharer as unknown as FileChannel, () => patternFile(MAX_RANGE_BYTES));

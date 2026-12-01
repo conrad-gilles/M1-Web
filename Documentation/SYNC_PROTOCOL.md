@@ -176,6 +176,16 @@ octet n'arrive pendant 30 s : il l'explique et propose de réessayer. Sans
 connexion directe possible (réseau trop strict), après 15 s, le lecteur
 l'explique aussi. Le fichier ne passe jamais par le serveur ni par le stockage.
 
+**Téléchargement direct.** Un participant peut télécharger le fichier d'un
+autre (partage direct, ou fichier local que celui-ci a ajouté ou choisi pendant
+la session), par le même canal de données : la page ouvre
+`/p2p-download/<média>?page=<page>&name=<nom>` dans un cadre caché ; le service
+worker demande le fichier plage après plage (`range` avec `low: true`) et le
+transmet au navigateur en pièce jointe, au fil de l'eau (rien en mémoire).
+Celui qui partage sert toujours d'abord les demandes de lecture, puis celles de
+faible priorité : regarder et télécharger en même temps ne fait pas hacher la
+lecture. Rien ne passe par le serveur ni par le stockage.
+
 **Plusieurs onglets.** Un participant qui a le salon ouvert dans plusieurs
 onglets reçoit les messages `p2p:signal` dans chacun. L'offre porte donc le
 média voulu (`mediaId`, ou `live.mediaId` en qualité adaptée) : seul l'onglet

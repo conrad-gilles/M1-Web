@@ -5,6 +5,10 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Media } from '../../shared/models/media.model';
 import { UploadState } from '../../shared/models/upload-state.model';
 import { MediaService } from '../../shared/services/media.service';
+import { P2pService } from '../../shared/p2p/p2p.service';
+import { P2pError } from '../../shared/p2p/p2p-transfer';
+import { RoomSessionService } from '../../shared/services/room-session.service';
+import { SyncService } from '../../shared/services/sync.service';
 import { VideoConverterService } from '../../shared/services/video-converter.service';
 import { formatDuration } from '../../shared/local-media/local-media';
 import { I18nService } from '../../shared/i18n/i18n.service';
@@ -60,6 +64,11 @@ const SNACKBAR_DURATION = 5000;
 })
 export class MediaLibraryComponent {
   private readonly service = inject(MediaService);
+  private readonly p2p = inject(P2pService);
+  private readonly sync = inject(SyncService);
+  private readonly session = inject(RoomSessionService).session;
+  /** Téléchargement direct en préparation (identifiant du média). */
+  readonly p2pDownloading = signal<string | null>(null);
   private readonly snackBar = inject(MatSnackBar);
   private readonly converter = inject(VideoConverterService);
   private readonly i18n = inject(I18nService);
@@ -411,6 +420,49 @@ export class MediaLibraryComponent {
    * Télécharge un média envoyé sous son nom d'origine. Avec Backblaze B2,
    * chaque téléchargement compte dans le quota gratuit de 1 Go par jour.
    */
+  /** Participant dont l'appareil a ce fichier : celui qui le partage en direct, ou qui a ajouté ce fichier local. */
+  private ownerOf(track: Media): { id: string; name: string } | null {
+    if (track.source === 'p2p') return track.owner;
+    if (track.source === 'local') return track.addedBy ?? null;
+    return null;
+  }
+
+  ownerName(track: Media): string {
+    return this.ownerOf(track)?.name ?? '';
+  }
+
+  /** Fichier d'un autre participant connecté : téléchargeable directement depuis son appareil. */
+  canP2pDownload(track: Media): boolean {
+    const owner = this.ownerOf(track);
+    return (
+      owner !== null &&
+      owner.id !== this.session()?.participant.id &&
+      this.sync.participants().some((participant) => participant.id === owner.id)
+    );
+  }
+
+  /**
+   * Téléchargement direct (P2P) : le fichier vient de l'appareil de l'autre
+   * participant, sans passer par le serveur ni par le stockage (aucun quota).
+   */
+  async p2pDownload(track: Media): Promise<void> {
+    if (this.p2pDownloading()) return;
+    const name = this.ownerName(track);
+    this.p2pDownloading.set(track.id);
+    try {
+      await this.p2p.download(track);
+      this.notify(this.t('library.p2pDownloadStarted', { title: track.title, name }));
+    } catch (error) {
+      const code = error instanceof P2pError ? error.code : 'failed';
+      console.warn('[MediaLibrary] Téléchargement direct impossible', code);
+      const key =
+        code === 'offline' ? 'player.p2pOffline' : code === 'not-shared' ? 'library.p2pDownloadNotShared' : 'player.p2pFailed';
+      this.notify(this.t(key, { name }));
+    } finally {
+      this.p2pDownloading.set(null);
+    }
+  }
+
   download(track: Media): void {
     this.service.downloadUrl(track.id).subscribe({
       next: ({ url }) => {

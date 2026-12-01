@@ -193,6 +193,14 @@ un rechargement de la page, il suffit de choisir de nouveau le dossier (dans
 l'onglet ou dans le lecteur) : tous ses fichiers sont de nouveau partagés, sans
 doublon dans le salon.
 
+**Télécharger le fichier d'un autre, en direct.** Le bouton ⬇ d'un partage
+direct ou d'un fichier local ajouté par un autre participant (connecté)
+télécharge le fichier directement depuis son appareil, sans passer par le
+serveur ni par le stockage (aucun quota) ; possible pendant la lecture, qui
+reste prioritaire. Celui qui partage doit garder sa page ouverte (après un
+rechargement, il rechoisit ses fichiers). Les médias envoyés au serveur se
+téléchargent avec leur propre bouton ⬇ (quota de lecture gratuit de B2).
+
 **Qualité : Originale ou Adaptée.** Chaque spectateur choisit au-dessus du
 lecteur (choix retenu ; le lecteur propose « Adaptée » quand le débit ne suit
 pas) :

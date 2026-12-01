@@ -1,3 +1,7 @@
+import { RoomSessionService } from '../../shared/services/room-session.service';
+import { SyncService } from '../../shared/services/sync.service';
+import { P2pService } from '../../shared/p2p/p2p.service';
+import { P2pError } from '../../shared/p2p/p2p-transfer';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -170,6 +174,59 @@ describe('MediaLibraryComponent', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).querySelectorAll('.list-panel .media-card').length).toBe(2);
+    });
+  });
+
+  describe('téléchargement direct (P2P) des fichiers des autres', () => {
+    const ALEX = { id: 'alex', name: 'Alex' };
+    let download: ReturnType<typeof vi.spyOn>;
+    const p2pButton = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.download.p2p');
+
+    beforeEach(() => {
+      TestBed.inject(RoomSessionService).open({
+        room: { code: 'K7P2QX', participants: [], expiresAt: '2026-12-02T10:00:00.000Z' },
+        participant: { id: 'sam', name: 'Sam' },
+        token: 'jeton',
+      });
+      TestBed.inject(SyncService).participants.set([ALEX, { id: 'sam', name: 'Sam' }]);
+      download = vi.spyOn(TestBed.inject(P2pService), 'download').mockResolvedValue(undefined);
+    });
+
+    it('partage direct ou fichier local d’un autre participant connecté : bouton ⬇, téléchargé depuis son appareil', async () => {
+      create(page([{ ...track('p'), source: 'p2p', owner: ALEX, addedBy: ALEX }]));
+
+      expect(p2pButton()?.getAttribute('title')).toContain('directement depuis l’appareil de Alex');
+      p2pButton()!.click();
+      await vi.waitFor(() => expect(download).toHaveBeenCalled());
+
+      expect(download.mock.calls[0][0]).toMatchObject({ id: 'p' });
+      await vi.waitFor(() => expect(snackBar.open).toHaveBeenCalled());
+      expect(snackBar.open.mock.calls.at(-1)![0]).toContain('Téléchargement de « Morceau p » depuis l’appareil de Alex');
+    });
+
+    it('fichier local ajouté par un autre : téléchargeable aussi', () => {
+      create(page([{ ...track('l'), source: 'local', duration: 8, addedBy: ALEX }]));
+      expect(p2pButton()).not.toBeNull();
+    });
+
+    it('ses propres fichiers, ou ceux d’un participant parti : pas de bouton', () => {
+      create(
+        page([
+          { ...track('mien'), source: 'p2p', owner: { id: 'sam', name: 'Sam' }, addedBy: { id: 'sam', name: 'Sam' } },
+          { ...track('parti'), source: 'local', duration: 8, addedBy: { id: 'lou', name: 'Lou' } },
+        ]),
+      );
+      expect(p2pButton()).toBeNull();
+    });
+
+    it('le fichier n’est plus ouvert chez lui : explication', async () => {
+      download.mockRejectedValue(new P2pError('not-shared'));
+      create(page([{ ...track('p'), source: 'p2p', owner: ALEX, addedBy: ALEX }]));
+
+      p2pButton()!.click();
+      await vi.waitFor(() => expect(snackBar.open).toHaveBeenCalled());
+
+      expect(snackBar.open.mock.calls.at(-1)![0]).toContain('Alex n’a plus ce fichier ouvert');
     });
   });
 

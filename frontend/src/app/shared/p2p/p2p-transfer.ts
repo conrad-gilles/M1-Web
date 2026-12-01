@@ -41,7 +41,13 @@ export interface FileChannel {
   addEventListener(type: 'bufferedamountlow' | 'close', listener: () => void): void;
 }
 
-type RequestBody = { t: 'info'; mediaId: string } | { t: 'range'; mediaId: string; start: number; end: number };
+/**
+ * `low` : demande de faible priorité (téléchargement). Celui qui partage sert
+ * toujours d'abord les autres (lecture), puis celles-ci.
+ */
+type RequestBody =
+  | { t: 'info'; mediaId: string }
+  | { t: 'range'; mediaId: string; start: number; end: number; low?: boolean };
 type Request = (RequestBody & { req: number }) | { t: 'cancel'; req: number };
 type Reply =
   | { t: 'info'; req: number; size: number; mime: string }
@@ -84,6 +90,8 @@ interface Job {
   /** Dernier octet (inclus). */
   end: number;
   cancelled: boolean;
+  /** Téléchargement : servi seulement quand aucune lecture n'attend. */
+  low: boolean;
 }
 
 /**
@@ -128,7 +136,9 @@ export function serveChannel(channel: FileChannel, fileFor: (mediaId: string) =>
     pumping = true;
     try {
       while (!closed && jobs.length) {
-        const job = jobs[jobs.length - 1];
+        // La lecture d'abord (la demande la plus récente), les téléchargements ensuite.
+        const reading = jobs.filter((candidate) => !candidate.low);
+        const job = reading[reading.length - 1] ?? jobs[jobs.length - 1];
         if (job.cancelled || job.offset > job.end) {
           finish(job, { t: 'end', req: job.req });
           continue;
@@ -170,7 +180,7 @@ export function serveChannel(channel: FileChannel, fileFor: (mediaId: string) =>
     if (!range) return reply({ t: 'error', req: request.req, code: 'bad-range' });
 
     reply({ t: 'begin', req: request.req, start: range.start, end: range.end, total: file.size });
-    jobs.push({ req: request.req, file, offset: range.start, end: range.end, cancelled: false });
+    jobs.push({ req: request.req, file, offset: range.start, end: range.end, cancelled: false, low: request.low === true });
     void pump();
   }
 
@@ -232,8 +242,15 @@ export class FileClient {
    * Octets [start, end] (fin incluse, `null` : jusqu'à la fin), éventuellement
    * moins si la plage est grande, livrés au fil de l'eau. Renvoie de quoi annuler.
    */
-  stream(mediaId: string, start: number, end: number | null, sink: RangeSink): { cancel(): void } {
-    const req = this.send({ t: 'range', mediaId, start, end: end ?? Number.MAX_SAFE_INTEGER }, { kind: 'range', sink });
+  stream(
+    mediaId: string,
+    start: number,
+    end: number | null,
+    sink: RangeSink,
+    options: { low?: boolean } = {},
+  ): { cancel(): void } {
+    const range = { t: 'range', mediaId, start, end: end ?? Number.MAX_SAFE_INTEGER } as const;
+    const req = this.send(options.low ? { ...range, low: true } : range, { kind: 'range', sink });
     return {
       cancel: () => {
         const pending = this.pending.get(req);

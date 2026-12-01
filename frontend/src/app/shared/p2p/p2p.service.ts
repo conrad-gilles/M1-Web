@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Media } from '../models/media.model';
 import { SyncService } from '../services/sync.service';
+import { LocalFilesService } from '../services/local-files.service';
 import { LiveSharing, LiveSignal } from './p2p-live';
 import { FileChannel, FileClient, P2pError, STALL_MS, serveChannel } from './p2p-transfer';
 
@@ -11,6 +12,8 @@ const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 const CONNECT_TIMEOUT_MS = 15_000;
 /** Adresse que le lecteur charge ; le service worker la sert depuis le pair. */
 const STREAM_PREFIX = '/p2p-stream/';
+/** Adresse d'un téléchargement direct ; le service worker l'enregistre au fil de l'eau. */
+const DOWNLOAD_PREFIX = '/p2p-download/';
 /** Fenêtre de mesure du débit reçu. */
 const SPEED_WINDOW_MS = 5_000;
 /** Après un « pas partagé » d'un onglet, délai laissé à l'onglet qui partage pour répondre. */
@@ -66,6 +69,7 @@ type Signal = {
 @Injectable({ providedIn: 'root' })
 export class P2pService {
   private readonly sync = inject(SyncService);
+  private readonly localFiles = inject(LocalFilesService);
   /** Fichiers partagés par ce participant : identifiant de média -> fichier. */
   private readonly shared = new Map<string, File>();
   private readonly peers = new Map<string, Peer>();
@@ -99,6 +103,42 @@ export class P2pService {
 
   sharedFile(mediaId: string): File | undefined {
     return this.shared.get(mediaId);
+  }
+
+  /**
+   * Fichier que les autres peuvent lire ou télécharger depuis cette page : un
+   * partage direct, ou un fichier local que ce participant a donné au salon
+   * (ou choisi pour un média local). Rien d'autre de l'appareil.
+   */
+  private fileFor(mediaId: string): File | undefined {
+    return this.shared.get(mediaId) ?? this.localFiles.get(mediaId)?.file;
+  }
+
+  // --- Téléchargement direct (P2P) --------------------------------------------------------
+
+  /**
+   * Télécharge le fichier d'un autre participant directement depuis son
+   * appareil (partage direct, ou fichier local qu'il a ajouté) : rien ne passe
+   * par le serveur ni par le stockage. Le navigateur l'enregistre au fil de
+   * l'eau (service worker), sans le garder en mémoire. Échoue avec une P2pError.
+   */
+  async download(media: Media): Promise<void> {
+    const ownerId = (media.owner ?? media.addedBy)?.id;
+    if (!ownerId) throw new P2pError('failed');
+    if (!this.sync.participants().some((participant) => participant.id === ownerId)) throw new P2pError('offline');
+    await this.ensureWorker();
+    const client = await this.clientFor(ownerId, media.id);
+    const { size, mime } = await client.info(media.id);
+    this.streams.set(media.id, { ownerId, size, mime });
+    const name = media.originalName.split('/').pop() || media.title;
+    const url = `${DOWNLOAD_PREFIX}${encodeURIComponent(media.id)}?page=${this.pageId}&name=${encodeURIComponent(name)}`;
+    // Le cadre caché ouvre l'adresse ; le service worker répond « pièce jointe » :
+    // le navigateur enregistre le fichier pendant qu'il arrive.
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.src = url;
+    document.body.appendChild(frame);
+    console.debug('[P2P] Téléchargement direct de', media.id, 'depuis', ownerId);
   }
 
   // --- Spectateur --------------------------------------------------------------------------
@@ -233,7 +273,7 @@ export class P2pService {
     if (data.sdp?.type === 'offer') {
       // Ce participant a peut-être le salon ouvert dans plusieurs onglets : seul
       // celui qui partage le média demandé répond (sans toucher à ses connexions).
-      if (data.mediaId && !this.shared.has(data.mediaId)) {
+      if (data.mediaId && !this.fileFor(data.mediaId)) {
         this.sync.sendSignal(from, { error: 'not-shared', mediaId: data.mediaId });
         return;
       }
@@ -242,7 +282,7 @@ export class P2pService {
       const peer = this.newPeer(from);
       peer.connection.addEventListener('datachannel', (event) => {
         event.channel.binaryType = 'arraybuffer';
-        serveChannel(event.channel as unknown as FileChannel, (mediaId) => this.shared.get(mediaId));
+        serveChannel(event.channel as unknown as FileChannel, (mediaId) => this.fileFor(mediaId));
       });
       await peer.connection.setRemoteDescription(data.sdp);
       await this.flushCandidates(peer);
@@ -311,7 +351,15 @@ export class P2pService {
    * Il répond `cancel` si le lecteur abandonne la requête.
    */
   private onWorkerRequest(event: MessageEvent): void {
-    const message = event.data as { type?: string; page?: string; mediaId?: string; start?: number; end?: number | null };
+    const message = event.data as {
+      type?: string;
+      page?: string;
+      mediaId?: string;
+      start?: number;
+      end?: number | null;
+      /** Téléchargement : faible priorité, la lecture passe d'abord. */
+      low?: boolean;
+    };
     const port = event.ports[0];
     if (message?.type !== 'p2p-range' || !port) return;
     const post = (reply: WorkerReply, transfer: Transferable[] = []) => port.postMessage(reply, transfer);
@@ -349,7 +397,7 @@ export class P2pService {
             port.close();
           },
           error: fail,
-        });
+        }, { low: message.low === true });
       })
       .catch(fail);
   }

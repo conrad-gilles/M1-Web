@@ -140,7 +140,9 @@ test("Sam lit en direct le fichier d'Alex, synchronisé, sans rien envoyer au se
   await shareLive(page, "Film en direct");
   const card = sam.locator(".media-card", { hasText: "Film en direct" });
   await expect(card).toContainText("Partagé en direct par Alex");
-  await expect(card.locator("button.download")).toHaveCount(0);
+  // Pas de téléchargement par le serveur ; seulement en direct, depuis l'appareil d'Alex.
+  await expect(card.locator("button.download:not(.p2p)")).toHaveCount(0);
+  await expect(card.locator("button.download.p2p")).toHaveCount(1);
 
   await card.locator(".media-actions button", { hasText: "▶" }).click();
   await Promise.all([readyVideo(page), readyVideo(sam)]);
@@ -179,4 +181,49 @@ test("Alex recharge sa page : Sam est prévenu qu'Alex ne partage plus le fichie
   await page.locator("app-sync-player .local-pick input[type=file]").setInputFiles(CLIP);
   await sam.locator("app-sync-player").getByRole("button", { name: "Réessayer" }).click();
   await readyVideo(sam);
+});
+
+test("téléchargement direct : Sam télécharge le fichier qu'Alex partage (pendant la lecture) et un fichier local d'Alex, sans serveur", async ({
+  page,
+  browser,
+}) => {
+  const fs = await import("node:fs/promises");
+  const uploads = watchUploads(page);
+  const code = await createRoom(page, "Alex");
+  const sam = await newPerson(browser);
+  uploads.push(...watchUploads(sam));
+  const serverDownloads = [];
+  sam.on("request", (request) => {
+    if (/\/api\/media\/[^/]+\/(download|stream)/.test(request.url()) || request.url().includes("backblazeb2.com")) {
+      serverDownloads.push(request.url());
+    }
+  });
+  await joinRoom(sam, code, "Sam");
+
+  // Alex partage un fichier en direct et ajoute un fichier local (rien n'est envoyé).
+  await shareLive(page, "Film diffusé");
+  await openTab(page, "Fichier local");
+  const local = page.locator("app-local-media");
+  await local.getByRole("textbox", { name: "Titre" }).fill("Fichier local d'Alex");
+  await local.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(CLIP);
+  await expect(local.getByText("chacun lira sa propre copie")).toBeVisible();
+
+  // Sam lance le film d'Alex, puis le télécharge pendant la lecture.
+  const film = sam.locator(".media-card", { hasText: "Film diffusé" });
+  await film.locator(".media-actions button", { hasText: "▶" }).click();
+  await readyVideo(sam);
+  const [first] = await Promise.all([sam.waitForEvent("download"), film.locator("button.download.p2p").click()]);
+  expect(first.suggestedFilename()).toBe("clip.mp4");
+  expect(await fs.readFile(await first.path())).toEqual(await fs.readFile(CLIP));
+  await expect.poll(async () => (await player(sam)).time).toBeGreaterThan(1); // la lecture continue
+
+  // Et le fichier local d'Alex, qui ne passe jamais par le serveur.
+  const other = sam.locator(".media-card", { hasText: "Fichier local d'Alex" });
+  const [second] = await Promise.all([sam.waitForEvent("download"), other.locator("button.download.p2p").click()]);
+  expect(await fs.readFile(await second.path())).toEqual(await fs.readFile(CLIP));
+
+  // Alex ne voit pas de bouton pour télécharger ses propres fichiers depuis lui-même.
+  await expect(page.locator(".media-card button.download.p2p")).toHaveCount(0);
+  expect(uploads).toEqual([]);
+  expect(serverDownloads).toEqual([]);
 });
