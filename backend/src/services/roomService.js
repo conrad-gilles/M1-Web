@@ -79,7 +79,7 @@ export async function openRoomSession(token) {
   const participant = room.participants.find(({ id }) => id === payload.pid);
   return {
     room,
-    participant: { id: participant.id, name: participant.name },
+    participant: { id: participant.id, name: participant.name, account: Boolean(participant.userId) },
     expiresAt: payload.exp * 1000,
   };
 }

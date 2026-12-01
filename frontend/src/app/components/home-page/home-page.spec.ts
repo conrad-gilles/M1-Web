@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { User } from '../../shared/models/user.model';
+import { AuthService } from '../../shared/services/auth.service';
 import { RoomSessionService } from '../../shared/services/room-session.service';
 import { HomePageComponent } from './home-page';
 
@@ -42,6 +44,43 @@ describe('HomePageComponent', () => {
   afterEach(() => {
     http.verify();
     localStorage.clear();
+  });
+
+  describe('connecté à un compte', () => {
+    const REESE: User = { id: 'u1', username: 'reese06', displayName: 'Reese', avatarColor: 'teal', createdAt: '' };
+    const names = () => [component.createForm.controls.name.value, component.joinForm.controls.name.value];
+
+    it('le nom du profil est proposé dans les deux formulaires (avant le nom mémorisé)', () => {
+      localStorage.setItem('sharing_platform_name', 'Ancien nom');
+      create();
+      expect(names()).toEqual(['Ancien nom', 'Ancien nom']);
+
+      TestBed.inject(AuthService).user.set(REESE);
+      fixture.detectChanges();
+
+      expect(names()).toEqual(['Reese', 'Reese']);
+    });
+
+    it('un nom déjà saisi n’est pas remplacé', () => {
+      create();
+      const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[formcontrolname="name"]')!;
+      field.value = 'Mon pseudo du soir';
+      field.dispatchEvent(new Event('input'));
+
+      TestBed.inject(AuthService).user.set(REESE);
+      fixture.detectChanges();
+
+      expect(names()).toEqual(['Mon pseudo du soir', 'Reese']);
+    });
+
+    it('invité : rien ne change', () => {
+      localStorage.setItem('sharing_platform_name', 'Sam');
+      create();
+      TestBed.inject(AuthService).user.set(null);
+      fixture.detectChanges();
+
+      expect(names()).toEqual(['Sam', 'Sam']);
+    });
   });
 
   it('crée un salon puis ouvre sa page', () => {

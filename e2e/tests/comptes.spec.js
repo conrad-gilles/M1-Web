@@ -130,3 +130,26 @@ test("téléphone 320 px : l'en-tête avec le compte ne déborde pas", async ({ 
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("dans un salon : nom du profil proposé, badge ✓ pour le compte, pas pour l'invité", async ({ page, browser }) => {
+  const username = unique("Zoe");
+  await register(page, username);
+  await expect(account(page)).toBeVisible();
+
+  // Accueil : le nom du profil est déjà rempli.
+  const createCard = page.getByRole("article").filter({ hasText: "Créer un salon" });
+  await expect(createCard.getByLabel("Votre nom")).toHaveValue(username);
+  await page.getByRole("button", { name: "Créer un salon" }).click();
+  await page.waitForURL(/\/rooms\/[A-Z2-9]{6}$/);
+  const code = page.url().split("/").pop();
+
+  const sam = await newPerson(browser);
+  await joinRoom(sam, code, "Sam");
+
+  for (const person of [page, sam]) {
+    const zoe = person.locator(".participants li", { hasText: username });
+    const guest = person.locator(".participants li", { hasText: "Sam" });
+    await expect(zoe.getByRole("img", { name: "a un compte" })).toBeVisible();
+    await expect(guest.getByRole("img", { name: "a un compte" })).toHaveCount(0);
+  }
+});

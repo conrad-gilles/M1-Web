@@ -48,7 +48,10 @@ test("présence : plusieurs connexions d'un même participant comptent pour une 
   assert.equal(presence.add(room, alex), true); // arrivée
   assert.equal(presence.add(room, alex), false); // deuxième onglet
   presence.add(room, { id: "p2", name: "Sam" });
-  assert.deepEqual(presence.list(room), [alex, { id: "p2", name: "Sam" }]);
+  assert.deepEqual(presence.list(room), [
+    { ...alex, account: false },
+    { id: "p2", name: "Sam", account: false },
+  ]);
   assert.equal(presence.count(room), 2);
 
   assert.equal(presence.remove(room, "p1"), false); // un onglet reste ouvert

@@ -29,8 +29,8 @@ propre copie.
 | PATCH | `/auth/me` | cookie de session | JSON : `{displayName?, avatarColor?}` | `200 { user: User }` |
 | POST | `/auth/password` | cookie de session | JSON : `{current, next}` | `200 { user: User }` + nouveau cookie ; les autres sessions sont fermées |
 | DELETE | `/auth/me` | cookie de session | JSON : `{password}` | `204`, compte supprimé, cookie effacé |
-| POST | `/rooms` | - | `{name}` | `201 RoomAccess` (avec `hostToken`) |
-| POST | `/rooms/:code/join` | - | `{name}` | `200 RoomAccess` |
+| POST | `/rooms` | - (cookie de session facultatif) | `{name}` | `201 RoomAccess` (avec `hostToken`) |
+| POST | `/rooms/:code/join` | - (cookie de session facultatif) | `{name}` | `200 RoomAccess` |
 | GET | `/rooms/current` | jeton de salon | - | `200 Room` |
 | POST | `/rooms/current/leave` | jeton de salon | - | `204` |
 | POST | `/rooms/current/code` | jeton de salon + `X-Host-Token` | - | `200 Room` (nouveau code) |
@@ -61,7 +61,14 @@ qu'à son propre salon et à ses médias.
 - `password` : 8 caractères au moins, 72 octets au plus (limite de bcrypt),
   sans règle de composition. Il n'y a pas d'email : un mot de passe oublié
   ne peut pas être récupéré.
-- `Participant` : `{ id, name }`.
+- `Participant` : `{ id, name, account }`. `account` vaut `true` si le
+  participant est entré dans le salon (création ou entrée) avec une session de
+  compte valide : le serveur le lit dans le cookie, jamais dans le corps de la
+  requête. Un cookie invalide ou expiré ne bloque pas l'entrée : le
+  participant entre en invité. L'identifiant du compte n'est jamais montré
+  aux autres. Le nom, lui, reste libre (un compte peut entrer sous un autre
+  nom que son profil). Le badge reste celui de l'entrée : se déconnecter du
+  compte ne fait pas quitter le salon.
 - `Room` : `{ code, participants, expiresAt }`. `code` compte 6 caractères parmi
   `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (sans `0/O`, `1/I/L`) ; la saisie n'est pas
   sensible à la casse. `expiresAt` recule à chaque activité.
