@@ -70,8 +70,13 @@ test("qualité adaptée : Sam voit ce que joue le lecteur d'Alex et pilote tout 
 
   // Retour en qualité originale : le fichier, à la position du salon.
   await sam.getByRole("button", { name: "Originale" }).click();
+  // Le lecteur a encore le flux de la diffusion (déjà « prêt ») : on attend le fichier.
+  await sam.waitForFunction(
+    () => document.querySelector("app-sync-player video")?.currentSrc.includes("/p2p-stream/"),
+    null,
+    { timeout: 30_000 },
+  );
   await readyVideo(sam);
-  expect(await sam.evaluate(() => document.querySelector("app-sync-player video").currentSrc)).toContain("/p2p-stream/");
   await expect.poll(async () => (await player(sam)).time).toBeGreaterThan(4.9);
   expect((await player(page)).paused).toBe(true);
 
