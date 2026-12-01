@@ -6,6 +6,7 @@ import path from "node:path";
 import { FRONTEND_DIST } from "./config.js";
 import { httpLogger } from "./middleware/httpLogger.js";
 import { UNSUPPORTED_FORMAT } from "./middleware/upload.js";
+import { authRoutes } from "./routes/authRoutes.js";
 import { mediaRoutes } from "./routes/mediaRoutes.js";
 import { roomRoutes } from "./routes/roomRoutes.js";
 import { createStorage } from "./storage/index.js";
@@ -16,12 +17,14 @@ import { STORAGE_FULL, isStorageFull } from "./storage/errors.js";
  * Cette séparation permet au serveur réel et aux tests de créer la même
  * application. Le port est ouvert uniquement dans server.js. Les tests
  * peuvent injecter un autre stockage, un autre dossier de build ou d'autres
- * limites de fréquence.
+ * limites de fréquence ; `auth` règle les limites des comptes et le coût de
+ * bcrypt (réduit dans les tests pour qu'ils restent rapides).
  */
 export function createApp({
   frontendDir = FRONTEND_DIST,
   storage = createStorage(),
   limits,
+  auth = {},
 } = {}) {
   const app = express();
 
@@ -52,6 +55,7 @@ export function createApp({
     res.json({ status: "ok" });
   });
 
+  app.use("/api/auth", authRoutes(auth));
   app.use("/api/rooms", roomRoutes({ storage, limits }));
   app.use("/api/media", mediaRoutes({ storage }));
 

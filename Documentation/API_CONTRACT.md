@@ -1,8 +1,12 @@
 # Contrat HTTP
 
-Base : `/api`. Il n'y a **pas de comptes** : l'accès repose sur le code d'un
-salon. Créer ou rejoindre un salon renvoie un **jeton de salon**, à envoyer
-ensuite dans `Authorization: Bearer <jeton>`.
+Base : `/api`. L'accès à un salon repose sur son code. Créer ou rejoindre un
+salon renvoie un **jeton de salon**, à envoyer ensuite dans
+`Authorization: Bearer <jeton>`.
+
+Les **comptes sont facultatifs** (pseudo et mot de passe) : sans compte, on
+crée et rejoint toujours un salon. La session d'un compte est un cookie
+`sp_session` (voir « Comptes » plus bas), distinct du jeton de salon.
 
 La lecture synchronisée passe par un WebSocket (Socket.IO), authentifié par le
 même jeton de salon : voir [SYNC_PROTOCOL.md](SYNC_PROTOCOL.md).
@@ -18,6 +22,10 @@ propre copie.
 | Méthode | Route | Authentification | Requête | Réponse principale |
 |---|---|---|---|---|
 | GET | `/health` | - | - | `200 { "status": "ok" }` |
+| POST | `/auth/register` | - | JSON : `{username, password}` | `201 { user: User }` + cookie de session |
+| POST | `/auth/login` | - | JSON : `{username, password}` | `200 { user: User }` + cookie de session |
+| POST | `/auth/logout` | - | JSON : `{}` | `204`, cookie de session effacé |
+| GET | `/auth/me` | cookie de session | - | `200 { user: User }` |
 | POST | `/rooms` | - | `{name}` | `201 RoomAccess` (avec `hostToken`) |
 | POST | `/rooms/:code/join` | - | `{name}` | `200 RoomAccess` |
 | GET | `/rooms/current` | jeton de salon | - | `200 Room` |
@@ -41,6 +49,15 @@ qu'à son propre salon et à ses médias.
 
 ## Formats
 
+- `User` : `{ id, username, displayName, avatarColor, createdAt }`. `displayName`
+  vaut le pseudo tant que l'utilisateur n'en a pas choisi d'autre ;
+  `avatarColor` est l'une des couleurs `teal`, `blue`, `purple`, `pink`,
+  `orange`, `green`. Jamais de mot de passe ni d'empreinte.
+- `username` : 3 à 20 caractères `A-Z a-z 0-9 _ -`, unique **sans tenir compte
+  des majuscules** (`Reese` et `reese` sont le même compte).
+- `password` : 8 caractères au moins, 72 octets au plus (limite de bcrypt),
+  sans règle de composition. Il n'y a pas d'email : un mot de passe oublié
+  ne peut pas être récupéré.
 - `Participant` : `{ id, name }`.
 - `Room` : `{ code, participants, expiresAt }`. `code` compte 6 caractères parmi
   `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (sans `0/O`, `1/I/L`) ; la saisie n'est pas
@@ -114,6 +131,32 @@ qu'à son propre salon et à ses médias.
   cèdent leur place), pas de nombre maximal de médias. Par adresse IP :
   10 codes erronés par tranche de 10 minutes, 10 créations de salon par heure.
 
+## Comptes
+
+- **Session :** cookie `sp_session`, posé par `/auth/register` et
+  `/auth/login`. Il contient un JWT `{ typ: "user", uid, ver }` valable 30 jours,
+  avec les attributs `HttpOnly` (illisible par le JavaScript de la page),
+  `SameSite=Lax`, `Path=/`, et `Secure` quand la requête arrive en HTTPS.
+  Le navigateur l'envoie tout seul sur la même origine.
+- **Jetons distincts :** un jeton de salon n'ouvre pas de session de compte,
+  et un jeton de compte n'ouvre pas de salon (`typ` vérifié).
+- **Sessions fermées :** `ver` doit être la version actuelle du compte. Elle
+  augmente pour fermer toutes ses sessions (par exemple au changement de mot
+  de passe). Un compte supprimé ferme aussi ses sessions.
+- **CSRF :** les routes `POST` des comptes n'acceptent que
+  `Content-Type: application/json` (`415` sinon), ce qu'un formulaire d'un
+  autre site ne peut pas envoyer. `SameSite=Lax` bloque déjà l'envoi du
+  cookie dans ce cas.
+- **Connexion refusée :** la même réponse `401` pour un pseudo inconnu et un
+  mauvais mot de passe. Un pseudo inconnu est comparé à une empreinte de
+  leurre, pour que la durée de la réponse ne révèle pas quels pseudos existent.
+- **Limites :**
+  - 10 connexions ratées par 15 min **par adresse IP** et **par pseudo** ;
+  - 5 inscriptions par heure par adresse IP ;
+  - réglables avec `FAILED_LOGINS_PER_15_MIN` et `REGISTRATIONS_PER_HOUR`.
+- Les mots de passe sont hachés avec **bcrypt** (12 tours) et ne sont jamais
+  écrits dans les logs.
+
 ## Lecture en streaming
 
 1. `GET /media/:id/url` vérifie le jeton de salon et l'appartenance du média au
@@ -141,11 +184,12 @@ Toutes les erreurs ont la forme `{ "message": "…" }`.
 
 | Statut | Cas |
 |---|---|
-| `400` | `Titre requis (200 caractères maximum)`, `Durée du média requise (nombre de secondes positif)`, `Type de média requis : audio ou video` (`POST /media/local`), `Nom du dossier requis (200 caractères maximum)`, `Liste de fichiers requise (1000 au plus par envoi)`, `Chemin du fichier requis dans le dossier` (`POST /media/local-folder`, `GET /media/folder`), `Corps JSON invalide`, `Nom d'affichage requis (30 caractères maximum)`, `Fichier requis`, `Format de média non accepté` |
-| `401` | `Jeton de salon requis` (en-tête absent), `Salon fermé ou jeton invalide` (jeton falsifié ou expiré, salon fermé ou expiré, participant sorti), `Lien de lecture invalide ou expiré` (route `/stream`) |
+| `400` | `Pseudo invalide (3 à 20 caractères : lettres, chiffres, _ ou -)`, `Mot de passe invalide (8 caractères au moins, 72 octets au plus)` (`POST /auth/register`), `Pseudo et mot de passe requis` (`POST /auth/login`), `Titre requis (200 caractères maximum)`, `Durée du média requise (nombre de secondes positif)`, `Type de média requis : audio ou video` (`POST /media/local`), `Nom du dossier requis (200 caractères maximum)`, `Liste de fichiers requise (1000 au plus par envoi)`, `Chemin du fichier requis dans le dossier` (`POST /media/local-folder`, `GET /media/folder`), `Corps JSON invalide`, `Nom d'affichage requis (30 caractères maximum)`, `Fichier requis`, `Format de média non accepté` |
+| `401` | `Pseudo ou mot de passe incorrect` (`POST /auth/login`), `Connexion requise` (cookie de session absent, invalide, expiré, d'une ancienne version ou d'un compte supprimé), `Jeton de salon requis` (en-tête absent), `Salon fermé ou jeton invalide` (jeton falsifié ou expiré, salon fermé ou expiré, participant sorti), `Lien de lecture invalide ou expiré` (route `/stream`) |
 | `403` | `Action réservée à l'hôte du salon` (`X-Host-Token` absent ou faux) |
 | `404` | `Salon inconnu` (mauvais code à l'entrée), `Média inconnu` (inexistant, appartenant à un autre salon, ou identifiant invalide), `Ressource inconnue` (route `/api` inexistante) |
-| `409` | `Salon complet`, `Média local : aucun fichier à télécharger sur le serveur` |
-| `429` | `Trop de tentatives, réessayez plus tard` (codes erronés), `Trop de salons créés, réessayez plus tard` |
+| `409` | `Ce pseudo est déjà pris` (`POST /auth/register`), `Salon complet`, `Média local : aucun fichier à télécharger sur le serveur` |
+| `415` | `Corps JSON requis` (`POST /auth/*` avec un autre type de contenu) |
+| `429` | `Trop de tentatives, réessayez plus tard` (codes erronés), `Trop de salons créés, réessayez plus tard`, `Trop de tentatives de connexion, réessayez dans quelques minutes`, `Trop d'inscriptions depuis cette adresse, réessayez plus tard` |
 | `507` | `Espace de stockage gratuit épuisé : supprimez des médias du salon ou réessayez plus tard.` (`POST /media` : disque plein, ou quota du stockage atteint) |
 | `500` | `Erreur interne du serveur` (erreur inattendue, détail dans les logs uniquement), `Métadonnée supprimée, mais fichier non supprimé` (`DELETE /media/:id`) |

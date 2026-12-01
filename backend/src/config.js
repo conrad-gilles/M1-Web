@@ -72,3 +72,32 @@ export const RATE_LIMITS = {
   failedJoinsPer10Min: Number(process.env.FAILED_JOINS_PER_10_MIN) || 10,
   creationsPerHour: Number(process.env.ROOM_CREATIONS_PER_HOUR) || 10,
 };
+
+// --- Comptes (facultatifs) ------------------------------------------------
+
+// Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, « _ » et « - ».
+// Comparé sans tenir compte des majuscules (« Reese » et « reese » sont le
+// même compte).
+export const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,20}$/;
+
+// Mot de passe : 8 caractères au moins (recommandation du NIST, sans règle de
+// composition imposée) et 72 octets au plus, la limite de bcrypt au-delà de
+// laquelle le reste du mot de passe serait ignoré sans le dire.
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_BYTES = 72;
+
+// Coût de bcrypt : 12 tours, environ 0,2 à 0,4 s par hachage. Assez lent pour
+// freiner un essai de mots de passe en masse si la base fuitait.
+export const BCRYPT_ROUNDS = 12;
+
+// Session de compte : cookie httpOnly valable 30 jours.
+export const SESSION_COOKIE = "sp_session";
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+// Limites des comptes : connexions ratées par adresse IP et par pseudo
+// (contre la recherche de mots de passe), inscriptions par adresse IP (contre
+// la création de comptes en masse). Réglables pour les tests de bout en bout.
+export const AUTH_LIMITS = {
+  failedLoginsPer15Min: Number(process.env.FAILED_LOGINS_PER_15_MIN) || 10,
+  registrationsPerHour: Number(process.env.REGISTRATIONS_PER_HOUR) || 5,
+};
