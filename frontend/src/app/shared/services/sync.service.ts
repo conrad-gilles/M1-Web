@@ -174,6 +174,17 @@ export class SyncService {
     return new Promise((resolve) => socket.emit('chat:send', text, (result: CommandResult) => resolve(result)));
   }
 
+  /** Envoie une image (et sa légende) à la discussion ; elle reviendra par "chat:message". */
+  sendChatImage(data: Blob | ArrayBuffer, caption: string): Promise<CommandResult> {
+    const socket = this.socket;
+    if (!socket || !this.online()) {
+      return Promise.resolve({ ok: false, message: this.i18n.t('sync.connectionLost') });
+    }
+    return new Promise((resolve) =>
+      socket.emit('chat:image', { data, caption }, (result: CommandResult) => resolve(result)),
+    );
+  }
+
   /** Envoie une commande ; le nouvel état reviendra par "playback:state". */
   send(command: PlaybackCommand): Promise<CommandResult> {
     const socket = this.socket;

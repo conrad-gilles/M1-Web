@@ -131,7 +131,7 @@
             <ol class="chat-overlay" aria-live="polite">
               @for (message of chatToasts(); track message.id) {
                 <li class="chat-toast">
-                  <b>{{ message.from.name }}</b> {{ message.text }}
+                  <b>{{ message.from.name }}</b> {{ message.image ? '🖼 ' + (message.text || t('chat.imageToast')) : message.text }}
                 </li>
               }
             </ol>

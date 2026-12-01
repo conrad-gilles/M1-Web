@@ -128,6 +128,11 @@ La carte **« Discussion »** du salon permet d'écrire aux autres participants
 en temps réel (Entrée pour envoyer). Un arrivant voit les 200 derniers
 messages ; la discussion est gardée en mémoire par le serveur (vidée à son
 redémarrage). 500 caractères au plus par message, 5 messages en 5 s au plus.
+**Images et GIF** : bouton 🖼 à côté du champ, ou coller une image dans le
+champ ; le texte saisi sert de légende. Les photos sont réduites à 1280 px par
+le navigateur, un GIF part tel quel (2 Mo au plus). Les images passent par la
+connexion du salon, sans stockage : le serveur en garde 10 Mo par salon pour
+les arrivants (les plus anciennes expirent ensuite).
 **En plein écran**, la discussion s'affiche à droite de la vidéo : on y lit
 et on y écrit sans quitter le plein écran. Le bouton « Discussion » des
 contrôles la masque ; les messages des autres apparaissent alors quelques

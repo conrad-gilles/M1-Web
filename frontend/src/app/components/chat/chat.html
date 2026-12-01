@@ -8,7 +8,19 @@
           <b>{{ isMine(message.from.id) ? t('chat.you') : message.from.name }}</b>
           <time>{{ time(message.at) }}</time>
         </span>
-        <span class="text">{{ message.text }}</span>
+        @if (message.image) {
+          @if (imageUrl(message); as url) {
+            <!-- Image du salon : ouverte en grand dans un nouvel onglet. -->
+            <a class="image" [href]="url" target="_blank" rel="noopener">
+              <img [src]="url" [alt]="message.text || t('chat.imageAlt', { name: message.from.name })" loading="lazy" />
+            </a>
+          } @else {
+            <span class="expired">{{ t('chat.imageExpired') }}</span>
+          }
+        }
+        @if (message.text) {
+          <span class="text">{{ message.text }}</span>
+        }
       </li>
     } @empty {
       <li class="empty">{{ t('chat.empty') }}</li>
@@ -17,12 +29,33 @@
 
   <!-- Bouton ou touche Entrée : envoi sans recharger la page. -->
   <form (submit)="$event.preventDefault(); send()">
+    <!-- Image ou GIF : bouton, ou coller une image dans le champ du message. -->
+    <input
+      #imageInput
+      type="file"
+      class="image-input"
+      accept="image/png,image/jpeg,image/webp,image/gif"
+      (change)="onImageChosen($event)"
+      tabindex="-1"
+      aria-hidden="true"
+    />
+    <button
+      type="button"
+      class="attach"
+      [disabled]="sending() || !online()"
+      [attr.aria-label]="t('chat.image')"
+      [title]="t('chat.imageHint')"
+      (click)="pickImage()"
+    >
+      🖼
+    </button>
     <input
       [formControl]="text"
       [attr.maxlength]="maxLength"
       [placeholder]="t('chat.placeholder')"
       [attr.aria-label]="t('chat.label')"
       autocomplete="off"
+      (paste)="onPaste($event)"
     />
     <button type="submit" [disabled]="text.invalid || sending() || !online()">{{ t('chat.send') }}</button>
   </form>

@@ -772,7 +772,8 @@ export class SyncPlayerComponent implements OnDestroy {
     this.chatTrack ??= video.addTextTrack('captions', 'Discussion');
     this.chatTrack.mode = 'showing';
     const start = video.currentTime;
-    const cue = new VTTCue(start, start + 3600, `${message.from.name} : ${message.text}`);
+    const text = message.image ? `🖼 ${message.text || this.t('chat.imageToast')}` : message.text;
+    const cue = new VTTCue(start, start + 3600, `${message.from.name} : ${text}`);
     cue.line = 0; // en haut
     cue.position = 98; // à droite
     cue.align = 'end';

@@ -60,7 +60,32 @@ form {
   gap: 0.5rem;
 }
 
-form input { flex: 1; }
+form input { flex: 1; min-width: 0; }
+
+/* Image ou GIF : champ caché, ouvert par le bouton 🖼. */
+.image-input { display: none; }
+
+.attach {
+  flex: none;
+  padding-inline: 0.7rem;
+  font-size: 1.1rem;
+  color: var(--text);
+  background: var(--soft-bg);
+}
+
+.image img {
+  display: block;
+  max-width: 100%;
+  max-height: 14rem;
+  margin: 0.25rem 0;
+  border-radius: 0.5rem;
+}
+
+.expired {
+  font-size: 0.85rem;
+  font-style: italic;
+  opacity: 0.7;
+}
 
 /* Ordinateur : la discussion occupe toute la colonne de droite. */
 @media (min-width: 1000px) {

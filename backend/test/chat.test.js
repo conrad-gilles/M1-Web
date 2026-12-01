@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CHAT_HISTORY, CHAT_INVALID, CHAT_TOO_FAST, MAX_CHAT_LENGTH, RoomChat } from "../src/sync/chat.js";
+import {
+  CHAT_HISTORY,
+  CHAT_IMAGE_INVALID,
+  CHAT_INVALID,
+  CHAT_TOO_FAST,
+  IMAGE_BUDGET_BYTES,
+  MAX_CHAT_LENGTH,
+  MAX_IMAGE_BYTES,
+  RoomChat,
+  imageType,
+} from "../src/sync/chat.js";
 import { startTestApp } from "./helpers/testApp.js";
 
 /* -------------------------------------------------------------------------
@@ -55,6 +65,74 @@ test("discussion : seuls les 200 derniers messages sont gardés", () => {
   const history = chat.history();
   assert.equal(history.length, CHAT_HISTORY);
   assert.equal(history[0].text, "m5");
+});
+
+/* --- Images ----------------------------------------------------------------- */
+
+/** Fausse image : la bonne signature au début, puis du remplissage. */
+const PNG = (size = 64) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(size - 8)]);
+const GIF = () => Buffer.concat([Buffer.from("GIF89a", "latin1"), Buffer.alloc(32)]);
+const WEBP = () => Buffer.concat([Buffer.from("RIFF", "latin1"), Buffer.alloc(4), Buffer.from("WEBP", "latin1"), Buffer.alloc(16)]);
+const JPEG = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(32)]);
+
+test("images : type reconnu d'après les octets (PNG, JPEG, GIF, WebP), rien d'autre", () => {
+  assert.equal(imageType(PNG()), "image/png");
+  assert.equal(imageType(JPEG()), "image/jpeg");
+  assert.equal(imageType(GIF()), "image/gif");
+  assert.equal(imageType(WEBP()), "image/webp");
+  assert.equal(imageType(Buffer.from("<svg xmlns=...>")), null); // SVG : peut contenir du script
+  assert.equal(imageType(Buffer.from("MZ exécutable")), null);
+});
+
+test("images : acceptées avec une légende ; refusées si inconnues, trop lourdes ou vides", () => {
+  const chat = new RoomChat({ now: () => 1000 });
+
+  const ok = chat.postImage(ALEX, GIF(), "  regardez ça  ");
+  assert.equal(ok.ok, true);
+  assert.deepEqual(
+    { text: ok.message.text, type: ok.message.image.type, size: ok.message.image.size },
+    { text: "regardez ça", type: "image/gif", size: GIF().length },
+  );
+  // ArrayBuffer ou Uint8Array (navigateur) : acceptés aussi.
+  assert.equal(chat.postImage(ALEX, new Uint8Array(PNG())).ok, true);
+
+  for (const [data, caption] of [
+    [Buffer.from("pas une image"), ""],
+    [PNG(MAX_IMAGE_BYTES + 1), ""],
+    [Buffer.alloc(0), ""],
+    ["texte", ""],
+    [undefined, ""],
+    [PNG(), "x".repeat(MAX_CHAT_LENGTH + 1)],
+  ]) {
+    assert.deepEqual(chat.postImage(ALEX, data, caption), { ok: false, message: CHAT_IMAGE_INVALID });
+  }
+  assert.equal(chat.history().length, 2);
+});
+
+test("images : même anti-spam que les messages", () => {
+  const chat = new RoomChat({ now: () => 0 });
+  for (let i = 0; i < 5; i += 1) assert.equal(chat.postImage(ALEX, PNG()).ok, true);
+  assert.deepEqual(chat.postImage(ALEX, PNG()), { ok: false, message: CHAT_TOO_FAST });
+});
+
+test("images : au-delà de 10 Mo par salon, les plus anciennes quittent l'historique (message gardé, « expirée »)", () => {
+  let time = 0;
+  const chat = new RoomChat({ now: () => (time += 10_000) });
+  const big = MAX_IMAGE_BYTES; // 2 Mo
+  const count = IMAGE_BUDGET_BYTES / big + 2; // 7 images de 2 Mo
+
+  for (let i = 0; i < count; i += 1) assert.equal(chat.postImage(ALEX, PNG(big), `image ${i}`).ok, true);
+
+  const history = chat.history();
+  assert.equal(history.length, count);
+  assert.deepEqual(
+    history.map((message) => Boolean(message.image.expired)),
+    [true, true, false, false, false, false, false],
+  );
+  assert.equal(history[0].image.data, undefined); // les octets sont libérés
+  assert.equal(history[0].text, "image 0");
+  const kept = history.reduce((sum, message) => sum + (message.image.data ? message.image.size : 0), 0);
+  assert.ok(kept <= IMAGE_BUDGET_BYTES);
 });
 
 /* --- Avec de vrais clients Socket.IO ------------------------------------- */
@@ -114,4 +192,45 @@ test("discussion : un arrivant tardif reçoit les messages précédents", async 
       { name: "Alex", text: "second" },
     ],
   );
+});
+
+test("image en temps réel : diffusée au salon en binaire ; un arrivant tardif la reçoit aussi", async () => {
+  const alex = await t.createRoom("Alex");
+  const sam = await t.joinRoom(alex.room.code, "Sam");
+  const alexSocket = await t.connect(alex.token);
+  const samSocket = await t.connect(sam.token);
+  const image = GIF();
+
+  const toSam = samSocket.next("chat:message");
+  const sent = await new Promise((resolve) =>
+    alexSocket.emit("chat:image", { data: image, caption: "le chat" }, resolve),
+  );
+  assert.deepEqual(sent, { ok: true });
+
+  const message = await toSam;
+  assert.deepEqual({ name: message.from.name, text: message.text, type: message.image.type }, { name: "Alex", text: "le chat", type: "image/gif" });
+  assert.deepEqual(Buffer.from(message.image.data), image);
+
+  const lou = await t.joinRoom(alex.room.code, "Lou");
+  const louSocket = await t.connect(lou.token);
+  const history = await louSocket.chatHistory;
+  assert.deepEqual(Buffer.from(history.at(-1).image.data), image);
+
+  const refused = await new Promise((resolve) =>
+    alexSocket.emit("chat:image", { data: Buffer.from("<script>"), caption: "" }, resolve),
+  );
+  assert.deepEqual(refused, { ok: false, message: CHAT_IMAGE_INVALID });
+});
+
+test("image de près de 2 Mo : passe par Socket.IO (limite relevée à 3 Mo)", async () => {
+  const alex = await t.createRoom("Alex");
+  const alexSocket = await t.connect(alex.token);
+  const back = alexSocket.next("chat:message");
+
+  const sent = await new Promise((resolve) =>
+    alexSocket.emit("chat:image", { data: PNG(MAX_IMAGE_BYTES), caption: "" }, resolve),
+  );
+
+  assert.deepEqual(sent, { ok: true });
+  assert.equal((await back).image.size, MAX_IMAGE_BYTES);
 });

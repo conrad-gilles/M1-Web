@@ -252,6 +252,13 @@ export const FR = {
   'chat.send': 'Envoyer',
   'chat.you': 'Vous',
   'chat.failed': 'Message non envoyé.',
+  'chat.image': 'Envoyer une image ou un GIF',
+  'chat.imageHint': 'Image ou GIF (2 Mo au plus) ; le texte saisi sert de légende. Vous pouvez aussi coller une image dans le champ.',
+  'chat.imageAlt': 'Image envoyée par {name}',
+  'chat.imageExpired': 'Image expirée (le salon garde les plus récentes)',
+  'chat.imageToast': 'image',
+  'chat.imageTooBig': 'Image trop lourde : 2 Mo au plus pour un GIF (les photos sont réduites automatiquement).',
+  'chat.imageUnsupported': 'Ce navigateur ne sait pas lire cette image (PNG, JPEG, WebP ou GIF).',
 
   // --- Partage direct (P2P) ------------------------------------------------------
   'p2p.title': 'Partager en direct (P2P)',
@@ -517,6 +524,13 @@ export const EN: Record<TranslationKey, string> = {
   'chat.send': 'Send',
   'chat.you': 'You',
   'chat.failed': 'Message not sent.',
+  'chat.image': 'Send a picture or GIF',
+  'chat.imageHint': 'Picture or GIF (2 MB at most); the typed text becomes its caption. You can also paste an image into the field.',
+  'chat.imageAlt': 'Picture sent by {name}',
+  'chat.imageExpired': 'Picture expired (the room keeps the most recent ones)',
+  'chat.imageToast': 'picture',
+  'chat.imageTooBig': 'Picture too large: 2 MB at most for a GIF (photos are shrunk automatically).',
+  'chat.imageUnsupported': 'This browser cannot read this picture (PNG, JPEG, WebP or GIF).',
 
   'p2p.title': 'Share live (P2P)',
   'p2p.hint':
@@ -580,6 +594,7 @@ export const SERVER_MESSAGES_EN: Record<string, string> = {
   'Média local : aucun fichier à télécharger sur le serveur': 'Local media: there is no file to download on the server',
   'Message vide ou trop long (500 caractères maximum)': 'Empty or too long message (500 characters at most)',
   'Trop de messages, patientez un instant': 'Too many messages, wait a moment',
+  'Image refusée : PNG, JPEG, WebP ou GIF de 2 Mo au plus': 'Picture refused: PNG, JPEG, WebP or GIF, 2 MB at most',
   'Média partagé en direct : aucun fichier à télécharger sur le serveur':
     'Media shared live: there is no file to download on the server',
 };

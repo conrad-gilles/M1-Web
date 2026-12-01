@@ -73,7 +73,7 @@ for (const viewport of [
 
     // Les commandes essentielles du premier écran, puis l'ajout de média en défilant.
     await expect(page.locator("app-sync-player .controls .main")).toBeInViewport();
-    await expect(page.locator("app-chat input").first()).toBeInViewport();
+    await expect(page.locator("app-chat").getByRole("textbox", { name: "Message à envoyer au salon" })).toBeInViewport();
     const tab = page.getByRole("tab", { name: "En direct (P2P)", exact: true });
     await tab.scrollIntoViewIfNeeded();
     await expect(tab).toBeInViewport();

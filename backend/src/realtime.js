@@ -22,6 +22,8 @@ const ACTIVITY_REFRESH_MS = 5 * 60 * 1000;
 export function attachRealtime(httpServer, { now = Date.now } = {}) {
   const origins = process.env.CORS_ORIGIN?.split(",").map((origin) => origin.trim());
   const io = new Server(httpServer, {
+    // Images de la discussion : 2 Mo, plus l'enveloppe du message (1 Mo par défaut).
+    maxHttpBufferSize: 3 * 1024 * 1024,
     serveClient: false,
     ...(origins ? { cors: { origin: origins } } : {}),
   });
@@ -165,6 +167,21 @@ export function attachRealtime(httpServer, { now = Date.now } = {}) {
         console.warn(`[chat] Message refusé de ${participant.id} : ${result.message}`);
         return reply(result);
       }
+      io.to(roomId).emit("chat:message", result.message);
+      reply({ ok: true });
+      void touch(roomId, hub);
+    });
+
+    /** Image dans la discussion : vérifiée (type d'après ses octets, 2 Mo au plus), puis diffusée au salon. */
+    socket.on("chat:image", (payload, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      if (!stillAllowed()) return reply({ ok: false, message: "Salon fermé ou jeton invalide" });
+      const result = hub.chat.postImage(participant, payload?.data, payload?.caption);
+      if (!result.ok) {
+        console.warn(`[chat] Image refusée de ${participant.id} : ${result.message}`);
+        return reply(result);
+      }
+      console.log(`[chat] Image de ${participant.id} (${result.message.image.type}, ${result.message.image.size} octets)`);
       io.to(roomId).emit("chat:message", result.message);
       reply({ ok: true });
       void touch(roomId, hub);
