@@ -230,6 +230,14 @@ describe('SyncService', () => {
   });
 
   describe('événements du salon', () => {
+    it('à chaque (re)connexion, la liste des médias est relue (un ajout a pu être manqué)', () => {
+      const events: string[] = [];
+      service.mediaChanged$.subscribe(() => events.push('media'));
+
+      goOnline();
+      expect(events).toEqual(['media']);
+    });
+
     it('relaie la présence, les médias, le changement de code et la fermeture', () => {
       goOnline();
       const events: string[] = [];

@@ -124,6 +124,9 @@ export class SyncService {
       this.waitingFor.set(snapshot.waitingFor);
       this.participants.set(snapshot.participants);
       this.status.set('online');
+      // (Re)connexion : un média ajouté avant (ou pendant une coupure) a pu
+      // échapper à « media:changed » ; la liste et l'arborescence se relisent.
+      this.mediaChangedSubject.next();
     });
 
     socket.on('playback:state', (change: PlaybackChange) => this.applyChange(change));
