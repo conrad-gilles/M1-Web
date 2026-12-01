@@ -27,6 +27,10 @@ const schema = new mongoose.Schema(
       },
     },
     ownerName: { type: String, default: "" },
+    // Média ajouté depuis une bibliothèque perso : son fichier (storageKey)
+    // appartient à la bibliothèque, pas au salon. Supprimer ce média ou le
+    // salon ne supprime donc pas le fichier. Jamais renvoyé au navigateur.
+    libraryItemId: { type: mongoose.Schema.Types.ObjectId, ref: "LibraryItem", default: null },
     kind: { type: String, required: true, enum: ["audio", "video"] },
     title: { type: String, required: true, trim: true, maxlength: 200 },
     // Chemin du fichier dans son dossier (« Saison 1/ep01.mkv ») ou simple nom.
@@ -59,6 +63,8 @@ const schema = new mongoose.Schema(
 
 // Cet index accélère la liste des médias d'un salon triés par date.
 schema.index({ roomId: 1, createdAt: -1 });
+// Retrouve les copies d'un élément de bibliothèque dans les salons.
+schema.index({ libraryItemId: 1 });
 
 /**
  * Convertit un document Mongoose en objet sûr pour le frontend.

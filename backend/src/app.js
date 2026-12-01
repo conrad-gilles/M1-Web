@@ -7,6 +7,7 @@ import { FRONTEND_DIST } from "./config.js";
 import { httpLogger } from "./middleware/httpLogger.js";
 import { UNSUPPORTED_FORMAT } from "./middleware/upload.js";
 import { authRoutes } from "./routes/authRoutes.js";
+import { libraryRoutes } from "./routes/libraryRoutes.js";
 import { mediaRoutes } from "./routes/mediaRoutes.js";
 import { roomRoutes } from "./routes/roomRoutes.js";
 import { createStorage } from "./storage/index.js";
@@ -18,13 +19,15 @@ import { STORAGE_FULL, isStorageFull } from "./storage/errors.js";
  * application. Le port est ouvert uniquement dans server.js. Les tests
  * peuvent injecter un autre stockage, un autre dossier de build ou d'autres
  * limites de fréquence ; `auth` règle les limites des comptes et le coût de
- * bcrypt (réduit dans les tests pour qu'ils restent rapides).
+ * bcrypt (réduit dans les tests pour qu'ils restent rapides) ; `library` règle
+ * le quota de la bibliothèque perso.
  */
 export function createApp({
   frontendDir = FRONTEND_DIST,
   storage = createStorage(),
   limits,
   auth = {},
+  library = {},
 } = {}) {
   const app = express();
 
@@ -55,7 +58,8 @@ export function createApp({
     res.json({ status: "ok" });
   });
 
-  app.use("/api/auth", authRoutes(auth));
+  app.use("/api/auth", authRoutes({ ...auth, storage }));
+  app.use("/api/library", libraryRoutes({ ...library, storage }));
   app.use("/api/rooms", roomRoutes({ storage, limits }));
   app.use("/api/media", mediaRoutes({ storage }));
 

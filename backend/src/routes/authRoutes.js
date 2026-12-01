@@ -3,6 +3,7 @@ import { AUTH_LIMITS, BCRYPT_ROUNDS, MAX_NAME_LENGTH } from "../config.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
 import { requireJson, requireUser } from "../middleware/userAuth.js";
 import { AVATAR_COLORS, User } from "../models/User.js";
+import { deleteUserLibrary } from "../services/libraryService.js";
 import {
   INVALID_PASSWORD,
   INVALID_USERNAME,
@@ -29,7 +30,7 @@ const isDuplicateKey = (error) => error?.code === 11000;
  * La session est un cookie httpOnly (voir authService.sessionCookieOptions).
  * Les mots de passe ne sont jamais écrits dans les logs ni renvoyés.
  */
-export function authRoutes({ limits = {}, bcryptRounds = BCRYPT_ROUNDS } = {}) {
+export function authRoutes({ limits = {}, bcryptRounds = BCRYPT_ROUNDS, storage } = {}) {
   const router = Router();
   const { failedLoginsPer15Min, registrationsPerHour } = { ...AUTH_LIMITS, ...limits };
 
@@ -194,9 +195,10 @@ export function authRoutes({ limits = {}, bcryptRounds = BCRYPT_ROUNDS } = {}) {
       const user = await confirmPassword(req, res, req.body?.password);
       if (!user) return;
 
-      // Étape 5 : supprimer aussi la bibliothèque et ses fichiers.
+      // La bibliothèque part avec le compte : ses fichiers et leurs copies dans les salons.
+      const removed = storage ? await deleteUserLibrary(user.id, storage) : 0;
       await User.deleteOne({ _id: user.id });
-      console.log(`[auth] Compte supprimé : ${user.username} (${user.id})`);
+      console.log(`[auth] Compte supprimé : ${user.username} (${user.id}), ${removed} élément(s) de bibliothèque`);
       clearSessionCookie(req, res);
       res.status(204).end();
     } catch (error) {

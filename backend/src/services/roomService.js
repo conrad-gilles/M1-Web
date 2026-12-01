@@ -88,11 +88,15 @@ export function isExpired(room, now = Date.now()) {
   return room.lastActivityAt.getTime() + ROOM_TTL_MS < now;
 }
 
-/** Supprime un salon, ses métadonnées et ses fichiers. */
+/**
+ * Supprime un salon, ses métadonnées et ses fichiers. Les fichiers venus d'une
+ * bibliothèque perso restent : ils appartiennent à la bibliothèque.
+ */
 export async function deleteRoom(roomId, storage) {
   const medias = await Media.find({ roomId }).select("+storageKey");
   for (const media of medias) {
     if (!media.storageKey) continue; // média local : aucun fichier côté serveur
+    if (media.libraryItemId) continue; // fichier d'une bibliothèque : il reste
     try {
       await storage.remove(media.storageKey);
     } catch (error) {

@@ -5,6 +5,7 @@ import path from "node:path";
 import { io as connectSocket } from "socket.io-client";
 import { createApp } from "../../src/app.js";
 import { SECRET } from "../../src/config.js";
+import { LibraryItem } from "../../src/models/LibraryItem.js";
 import { Media } from "../../src/models/Media.js";
 import { Room } from "../../src/models/Room.js";
 import { User } from "../../src/models/User.js";
@@ -33,11 +34,11 @@ export function sessionCookie(response) {
  * redirige aussi la première vers la nouvelle base : placer ces tests en fin
  * de fichier.
  */
-export async function startTestApp({ limits = { creationsPerHour: Infinity }, auth = TEST_AUTH } = {}) {
-  const db = installFakeDb(Room, Media, User);
+export async function startTestApp({ limits = { creationsPerHour: Infinity }, auth = TEST_AUTH, library = {} } = {}) {
+  const db = installFakeDb(Room, Media, User, LibraryItem);
   const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), "sharing-platform-uploads-"));
   const storage = createLocalStorage({ directory: uploadsDir, secret: SECRET });
-  const app = createApp({ storage, limits, auth, frontendDir: path.join(uploadsDir, "aucun-build") });
+  const app = createApp({ storage, limits, auth, library, frontendDir: path.join(uploadsDir, "aucun-build") });
   // Comme server.js : Express et Socket.IO partagent le même serveur HTTP.
   const server = http.createServer(app);
   const realtime = attachRealtime(server);

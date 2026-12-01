@@ -97,6 +97,10 @@ export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 // Limites des comptes : connexions ratées par adresse IP et par pseudo
 // (contre la recherche de mots de passe), inscriptions par adresse IP (contre
 // la création de comptes en masse). Réglables pour les tests de bout en bout.
+// Bibliothèque perso : 2 Go de fichiers envoyés par compte (le stockage
+// gratuit de B2, 10 Go, est partagé par tout le monde). Réglable pour les tests.
+export const LIBRARY_QUOTA_BYTES = (Number(process.env.LIBRARY_QUOTA_MB) || 2048) * 1024 * 1024;
+
 export const AUTH_LIMITS = {
   failedLoginsPer15Min: Number(process.env.FAILED_LOGINS_PER_15_MIN) || 10,
   registrationsPerHour: Number(process.env.REGISTRATIONS_PER_HOUR) || 5,

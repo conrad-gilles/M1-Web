@@ -52,3 +52,15 @@ export function requireJson(req, res, next) {
   console.warn(`[auth] Requête refusée, corps non JSON : ${req.method} ${req.path}`);
   res.status(415).json({ message: "Corps JSON requis" });
 }
+
+/**
+ * Refuse une requête qu'un autre site a fait envoyer au navigateur.
+ * Sec-Fetch-Site est posé par le navigateur lui-même (une page ne peut pas le
+ * modifier). Sert aux envois multipart, qui ne peuvent pas exiger du JSON :
+ * c'est la seconde protection contre le CSRF, en plus de SameSite.
+ */
+export function sameSiteOnly(req, res, next) {
+  if (req.headers["sec-fetch-site"] !== "cross-site") return next();
+  console.warn(`[auth] Requête d'un autre site refusée : ${req.method} ${req.path}`);
+  res.status(403).json({ message: "Requête d'un autre site refusée" });
+}

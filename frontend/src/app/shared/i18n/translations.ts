@@ -639,6 +639,9 @@ export const EN: Record<TranslationKey, string> = {
  * anglaise. Un message absent de cette liste est affiché tel quel.
  */
 export const SERVER_MESSAGES_EN: Record<string, string> = {
+  "Requête d'un autre site refusée": 'Request from another site refused',
+  'Élément inconnu': 'Unknown item',
+  'Bibliothèque pleine (2 Go par compte) : supprimez des éléments': 'Library full (2 GB per account): delete some items',
   'Mot de passe actuel incorrect': 'Wrong current password',
   'Rien à modifier': 'Nothing to change',
   'Nom affiché invalide (30 caractères maximum)': 'Invalid display name (30 characters at most)',

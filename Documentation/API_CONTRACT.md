@@ -31,6 +31,11 @@ propre copie.
 | DELETE | `/auth/me` | cookie de session | JSON : `{password}` | `204`, compte supprimé, cookie effacé |
 | POST | `/rooms` | - (cookie de session facultatif) | `{name}` | `201 RoomAccess` (avec `hostToken`) |
 | POST | `/rooms/:code/join` | - (cookie de session facultatif) | `{name}` | `200 RoomAccess` |
+| GET | `/library?page=1&limit=10&q=…` | cookie de session | - | `200 LibraryPage` |
+| POST | `/library` | cookie de session | multipart : `file`, `title?`, `folder?` | `201 LibraryItem` (`source: "upload"`) |
+| POST | `/library/local` | cookie de session | JSON : comme `/media/local`, plus `folder?`, `lastModified?` | `201 LibraryItem` (`source: "local"`) |
+| DELETE | `/library/:id` | cookie de session | JSON : `{}` | `204` : l'élément, son fichier et ses copies dans les salons |
+| POST | `/library/:id/add-to-room` | cookie de session + jeton de salon | JSON : `{}` | `201 Media` (déjà dans ce salon : `200` et le même `Media`) |
 | GET | `/rooms/current` | jeton de salon | - | `200 Room` |
 | POST | `/rooms/current/leave` | jeton de salon | - | `204` |
 | POST | `/rooms/current/code` | jeton de salon + `X-Host-Token` | - | `200 Room` (nouveau code) |
@@ -61,6 +66,14 @@ qu'à son propre salon et à ses médias.
 - `password` : 8 caractères au moins, 72 octets au plus (limite de bcrypt),
   sans règle de composition. Il n'y a pas d'email : un mot de passe oublié
   ne peut pas être récupéré.
+- `LibraryItem` : `{ id, source, kind, title, originalName, folder, mimeType, size, duration, lastModified, createdAt }`.
+  `source` vaut `upload` (fichier envoyé) ou `local` (seulement les
+  métadonnées : le navigateur ne donne jamais le chemin complet d'un fichier,
+  donc `originalName` est le nom du fichier ou son chemin dans le dossier
+  choisi). Jamais de clé de stockage.
+- `LibraryPage` : `{ items: LibraryItem[], page, limit, total, pages, usedBytes, quotaBytes }`.
+  `usedBytes` ne compte que les fichiers envoyés ; `q` cherche dans le titre
+  (texte simple, pas une expression régulière).
 - `Participant` : `{ id, name, account }`. `account` vaut `true` si le
   participant est entré dans le salon (création ou entrée) avec une session de
   compte valide : le serveur le lit dans le cookie, jamais dans le corps de la
@@ -174,6 +187,26 @@ qu'à son propre salon et à ses médias.
 - Les mots de passe sont hachés avec **bcrypt** (12 tours) et ne sont jamais
   écrits dans les logs.
 
+## Bibliothèque perso
+
+- **Réservée aux comptes**, filtrée sur le compte de la session : l'élément
+  d'un autre compte répond `404`, comme un élément inexistant.
+- **Quota : 2 Go de fichiers envoyés par compte** (`LIBRARY_QUOTA_MB`), `413`
+  au-delà. Un envoi dont la taille annoncée dépasse déjà le quota est refusé
+  avant d'être écrit sur le disque du serveur.
+- **Envoi multipart :** il ne peut pas exiger du JSON. Une requête que le
+  navigateur marque `Sec-Fetch-Site: cross-site` (envoyée depuis un autre site)
+  est refusée (`403`), en plus de la protection `SameSite` du cookie.
+- **Ajout à un salon :** le média du salon pointe vers le **même fichier** :
+  rien n'est renvoyé. Le salon ne voit jamais l'identifiant de l'élément.
+- **Règles de suppression :** le fichier d'une bibliothèque n'appartient qu'à
+  elle.
+  - Supprimer le salon (hôte ou expiration) ou retirer le média du salon : le
+    fichier reste dans la bibliothèque.
+  - Supprimer l'élément : son fichier et ses copies dans **tous** les salons
+    disparaissent (le lecteur se vide s'il le lisait).
+  - Supprimer le compte : toute sa bibliothèque part avec lui.
+
 ## Lecture en streaming
 
 1. `GET /media/:id/url` vérifie le jeton de salon et l'appartenance du média au
@@ -201,11 +234,12 @@ Toutes les erreurs ont la forme `{ "message": "…" }`.
 
 | Statut | Cas |
 |---|---|
-| `400` | `Pseudo invalide (3 à 20 caractères : lettres, chiffres, _ ou -)`, `Mot de passe invalide (8 caractères au moins, 72 octets au plus)` (`POST /auth/register`, `POST /auth/password`), `Pseudo et mot de passe requis` (`POST /auth/login`), `Rien à modifier`, `Nom affiché invalide (30 caractères maximum)`, `Couleur d'avatar inconnue` (`PATCH /auth/me`), `Titre requis (200 caractères maximum)`, `Durée du média requise (nombre de secondes positif)`, `Type de média requis : audio ou video` (`POST /media/local`), `Nom du dossier requis (200 caractères maximum)`, `Liste de fichiers requise (1000 au plus par envoi)`, `Chemin du fichier requis dans le dossier` (`POST /media/local-folder`, `GET /media/folder`), `Corps JSON invalide`, `Nom d'affichage requis (30 caractères maximum)`, `Fichier requis`, `Format de média non accepté` |
+| `400` | `Fichier requis` (`POST /library`), `Pseudo invalide (3 à 20 caractères : lettres, chiffres, _ ou -)`, `Mot de passe invalide (8 caractères au moins, 72 octets au plus)` (`POST /auth/register`, `POST /auth/password`), `Pseudo et mot de passe requis` (`POST /auth/login`), `Rien à modifier`, `Nom affiché invalide (30 caractères maximum)`, `Couleur d'avatar inconnue` (`PATCH /auth/me`), `Titre requis (200 caractères maximum)`, `Durée du média requise (nombre de secondes positif)`, `Type de média requis : audio ou video` (`POST /media/local`), `Nom du dossier requis (200 caractères maximum)`, `Liste de fichiers requise (1000 au plus par envoi)`, `Chemin du fichier requis dans le dossier` (`POST /media/local-folder`, `GET /media/folder`), `Corps JSON invalide`, `Nom d'affichage requis (30 caractères maximum)`, `Fichier requis`, `Format de média non accepté` |
 | `401` | `Pseudo ou mot de passe incorrect` (`POST /auth/login`), `Connexion requise` (cookie de session absent, invalide, expiré, d'une ancienne version ou d'un compte supprimé), `Jeton de salon requis` (en-tête absent), `Salon fermé ou jeton invalide` (jeton falsifié ou expiré, salon fermé ou expiré, participant sorti), `Lien de lecture invalide ou expiré` (route `/stream`) |
-| `403` | `Mot de passe actuel incorrect` (`POST /auth/password`, `DELETE /auth/me`), `Action réservée à l'hôte du salon` (`X-Host-Token` absent ou faux) |
-| `404` | `Salon inconnu` (mauvais code à l'entrée), `Média inconnu` (inexistant, appartenant à un autre salon, ou identifiant invalide), `Ressource inconnue` (route `/api` inexistante) |
+| `403` | `Requête d'un autre site refusée` (`POST /library` avec `Sec-Fetch-Site: cross-site`), `Mot de passe actuel incorrect` (`POST /auth/password`, `DELETE /auth/me`), `Action réservée à l'hôte du salon` (`X-Host-Token` absent ou faux) |
+| `404` | `Élément inconnu` (élément de bibliothèque inexistant ou d'un autre compte), `Salon inconnu` (mauvais code à l'entrée), `Média inconnu` (inexistant, appartenant à un autre salon, ou identifiant invalide), `Ressource inconnue` (route `/api` inexistante) |
 | `409` | `Ce pseudo est déjà pris` (`POST /auth/register`), `Salon complet`, `Média local : aucun fichier à télécharger sur le serveur` |
+| `413` | `Bibliothèque pleine (2 Go par compte) : supprimez des éléments` (`POST /library`) |
 | `415` | `Corps JSON requis` (`POST`, `PATCH` ou `DELETE` sur `/auth/*` avec un autre type de contenu) |
 | `429` | `Trop de tentatives, réessayez plus tard` (codes erronés), `Trop de salons créés, réessayez plus tard`, `Trop de tentatives de connexion, réessayez dans quelques minutes`, `Trop d'inscriptions depuis cette adresse, réessayez plus tard` |
 | `507` | `Espace de stockage gratuit épuisé : supprimez des médias du salon ou réessayez plus tard.` (`POST /media` : disque plein, ou quota du stockage atteint) |

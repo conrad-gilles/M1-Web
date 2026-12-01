@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
-import { BCRYPT_ROUNDS, MAX_NAME_LENGTH, SECRET, SESSION_TTL_SECONDS } from "../src/config.js";
+import { BCRYPT_ROUNDS, LIBRARY_QUOTA_BYTES, MAX_NAME_LENGTH, SECRET, SESSION_TTL_SECONDS } from "../src/config.js";
+import { quotaMessage } from "../src/routes/libraryRoutes.js";
 import { User } from "../src/models/User.js";
 import {
   INVALID_PASSWORD,
@@ -125,13 +126,14 @@ test("compte : couleur d'avatar limitée à la liste, nom affiché à 30 caract�
   assert.equal(new User({ ...base, avatarColor: "purple" }).validateSync(), undefined);
 });
 
-test("chaque message d'erreur des comptes a sa traduction anglaise dans le frontend", async () => {
+test("chaque message d'erreur des comptes et de la bibliothèque a sa traduction anglaise dans le frontend", async () => {
   const { readFile } = await import("node:fs/promises");
   const read = (file) => readFile(new URL(file, import.meta.url), "utf8");
   const backend = [
     await read("../src/routes/authRoutes.js"),
     await read("../src/middleware/userAuth.js"),
     await read("../src/services/authService.js"),
+    await read("../src/routes/libraryRoutes.js"),
   ].join("\n");
   const translations = await read("../../frontend/src/app/shared/i18n/translations.ts");
   const english = translations.slice(translations.indexOf("SERVER_MESSAGES_EN"));
@@ -139,7 +141,12 @@ test("chaque message d'erreur des comptes a sa traduction anglaise dans le front
   // Tous les messages renvoyés par { message: "…" } dans les routes de compte.
   const sent = [...backend.matchAll(/message: "([^"]+)"/g)].map(([, text]) => text);
   // Messages construits avec ${…} : invisibles pour la recherche ci-dessus.
-  const constants = [INVALID_USERNAME, INVALID_PASSWORD, `Nom affiché invalide (${MAX_NAME_LENGTH} caractères maximum)`];
+  const constants = [
+    INVALID_USERNAME,
+    INVALID_PASSWORD,
+    `Nom affiché invalide (${MAX_NAME_LENGTH} caractères maximum)`,
+    quotaMessage(LIBRARY_QUOTA_BYTES),
+  ];
   const named = [...backend.matchAll(/const [A-Z_]+ = "([^"]+)";/g)].map(([, text]) => text);
   const all = [...new Set([...sent, ...constants, ...named])];
 
