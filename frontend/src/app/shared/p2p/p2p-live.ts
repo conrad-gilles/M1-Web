@@ -15,6 +15,8 @@ import { P2pError } from './p2p-transfer';
 const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 /** Sans connexion passé ce délai, la diffusion est jugée impossible. */
 const CONNECT_TIMEOUT_MS = 15_000;
+/** Après un « pas partagé » d'un onglet, délai laissé à l'onglet qui partage pour répondre. */
+const OTHER_TAB_GRACE_MS = 3_000;
 /** Débit vidéo maximal : WebRTC descend en dessous si la connexion ne suit pas. */
 const MAX_VIDEO_BITRATE = 8_000_000;
 
@@ -85,8 +87,15 @@ export class LiveSharing {
   private readonly served = new Map<string, Connection>();
 
   // --- Spectateur -------------------------------------------------------------------
-  private watching: (Connection & { ownerId: string; mediaId: string; fail: (error: P2pError) => void }) | null =
-    null;
+  private watching:
+    | (Connection & {
+        ownerId: string;
+        mediaId: string;
+        fail: (error: P2pError) => void;
+        /** Un onglet a répondu « pas partagé » : on attend encore celui qui partage. */
+        notShared?: ReturnType<typeof setTimeout>;
+      })
+    | null = null;
 
   constructor(
     private readonly send: Send,
@@ -162,7 +171,17 @@ export class LiveSharing {
 
     const watching = this.watching;
     if (!watching || watching.ownerId !== from || watching.mediaId !== signal.live.mediaId) return;
-    if (signal.error) return watching.fail(new P2pError(signal.error));
+    if (signal.error) {
+      // Celui qui partage a peut-être le salon ouvert dans plusieurs onglets : un
+      // onglet qui ne partage pas ce média répond « pas partagé » ; on laisse le
+      // temps à celui qui le partage de répondre avant d'abandonner.
+      if (watching.pc.remoteDescription || watching.notShared) return;
+      const code = signal.error;
+      watching.notShared = setTimeout(() => {
+        if (this.watching === watching && !watching.pc.remoteDescription) watching.fail(new P2pError(code));
+      }, OTHER_TAB_GRACE_MS);
+      return;
+    }
     if (signal.sdp?.type === 'answer') {
       await watching.pc.setRemoteDescription(signal.sdp);
       for (const candidate of watching.queued.splice(0)) await watching.pc.addIceCandidate(candidate);

@@ -115,6 +115,19 @@ describe('P2pService : requêtes du service worker', () => {
     expect(service.speed('m1', 0)).toBeNull();
   });
 
+  it('salon ouvert dans plusieurs onglets : un onglet qui ne partage pas le média demandé décline l’offre', async () => {
+    const sync = TestBed.inject(SyncService) as unknown as { sendSignal: ReturnType<typeof vi.fn> };
+    const onSignal = (service as unknown as { onSignal(from: string, data: unknown): Promise<void> }).onSignal.bind(
+      service,
+    );
+
+    await onSignal('sam', { sdp: { type: 'offer', sdp: 'offre' }, mediaId: 'pas-ici' });
+
+    // Pas de connexion créée : l'onglet qui partage ce média répondra.
+    expect(sync.sendSignal).toHaveBeenCalledWith('sam', { error: 'not-shared', mediaId: 'pas-ici' });
+    expect((service as unknown as { peers: Map<string, unknown> }).peers.size).toBe(0);
+  });
+
   it('média inconnu de cette page : erreur explicite', async () => {
     const { replies } = request(service.pageId, 'inconnu');
     await settle();

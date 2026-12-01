@@ -175,6 +175,13 @@ octet n'arrive pendant 30 s : il l'explique et propose de réessayer. Sans
 connexion directe possible (réseau trop strict), après 15 s, le lecteur
 l'explique aussi. Le fichier ne passe jamais par le serveur ni par le stockage.
 
+**Plusieurs onglets.** Un participant qui a le salon ouvert dans plusieurs
+onglets reçoit les messages `p2p:signal` dans chacun. L'offre porte donc le
+média voulu (`mediaId`, ou `live.mediaId` en qualité adaptée) : seul l'onglet
+qui le partage répond ; les autres répondent `error: "not-shared"`. Le
+spectateur ignore cette erreur si une réponse arrive dans les 3 s ; sinon, il
+explique que le fichier n'est plus partagé.
+
 **Qualité adaptée (diffusion).** Au choix de chaque spectateur, au lieu du
 fichier : le navigateur de celui qui partage capture ce que joue son propre
 lecteur (`captureStream`, `mozCaptureStream` dans Firefox) et l'envoie par une

@@ -104,6 +104,33 @@ test("dossier entier partagé en direct : Sam lit n'importe quel fichier du doss
   expect(uploads).toEqual([]);
 });
 
+for (const quality of ["original", "adaptive"]) {
+  test(`salon ouvert dans deux onglets chez Alex : Sam reçoit quand même le partage (qualité ${quality})`, async ({
+    page,
+    browser,
+  }) => {
+    const code = await createRoom(page, "Alex");
+    // Deuxième onglet d'Alex : même navigateur, donc même participant, sans le fichier.
+    const otherTab = await page.context().newPage();
+    await otherTab.goto(`/rooms/${code}`);
+    const sam = await newPerson(browser);
+    await sam.addInitScript((q) => localStorage.setItem("sharing_platform_p2p_quality", q), quality);
+    await joinRoom(sam, code, "Sam");
+
+    await shareLive(page, "Film à deux onglets");
+    await sam.locator(".media-card", { hasText: "Film à deux onglets" }).locator(".media-actions button", { hasText: "▶" }).click();
+
+    await readyVideo(sam);
+    const video = await sam.evaluate(() => {
+      const v = document.querySelector("app-sync-player video");
+      return { live: !!v.srcObject, src: v.currentSrc };
+    });
+    if (quality === "adaptive") expect(video.live).toBe(true);
+    else expect(video.src).toContain("/p2p-stream/");
+    await expect(sam.locator("app-sync-player [role=alert]")).toHaveCount(0);
+  });
+}
+
 test("Sam lit en direct le fichier d'Alex, synchronisé, sans rien envoyer au serveur", async ({ page, browser }) => {
   const uploads = watchUploads(page);
   const code = await createRoom(page, "Alex");

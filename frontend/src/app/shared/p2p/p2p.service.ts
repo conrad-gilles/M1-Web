@@ -13,6 +13,8 @@ const CONNECT_TIMEOUT_MS = 15_000;
 const STREAM_PREFIX = '/p2p-stream/';
 /** Fenêtre de mesure du débit reçu. */
 const SPEED_WINDOW_MS = 5_000;
+/** Après un « pas partagé » d'un onglet, délai laissé à l'onglet qui partage pour répondre. */
+export const OTHER_TAB_GRACE_MS = 3_000;
 /** Le service worker doit contrôler la page avant ce délai (sinon : échec explicite). */
 const WORKER_TIMEOUT_MS = 10_000;
 
@@ -29,11 +31,26 @@ interface Peer {
   connection: RTCPeerConnection;
   /** Spectateur : client du canal vers celui qui partage. */
   client?: Promise<FileClient>;
+  /** Spectateur : abandonne la connexion en cours d'ouverture. */
+  fail?: (error: P2pError) => void;
+  /** Spectateur : un onglet a répondu « pas partagé », on attend encore celui qui partage. */
+  notShared?: ReturnType<typeof setTimeout>;
   /** Candidats ICE arrivés avant la description distante. */
   queued: RTCIceCandidateInit[];
 }
 
-type Signal = { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
+/**
+ * Signalisation du canal de données. L'offre porte le média voulu : quand le
+ * participant qui partage a le salon ouvert dans plusieurs onglets, chacun la
+ * reçoit, et seul l'onglet qui partage ce média répond (les autres répondent
+ * `not-shared`).
+ */
+type Signal = {
+  sdp?: RTCSessionDescriptionInit;
+  candidate?: RTCIceCandidateInit;
+  mediaId?: string;
+  error?: 'not-shared';
+};
 
 /**
  * Partage direct (P2P) entre navigateurs, sans serveur pour le fichier :
@@ -96,7 +113,7 @@ export class P2pService {
     if (!ownerId) throw new P2pError('failed');
     if (!this.sync.participants().some((participant) => participant.id === ownerId)) throw new P2pError('offline');
     await this.ensureWorker();
-    const client = await this.clientFor(ownerId);
+    const client = await this.clientFor(ownerId, media.id);
     const { size, mime } = await client.info(media.id);
     this.streams.set(media.id, { ownerId, size, mime });
     return `${STREAM_PREFIX}${media.id}?page=${this.pageId}`;
@@ -157,7 +174,7 @@ export class P2pService {
     this.peers.delete(ownerId);
   }
 
-  private clientFor(ownerId: string): Promise<FileClient> {
+  private clientFor(ownerId: string, mediaId?: string): Promise<FileClient> {
     const existing = this.peers.get(ownerId);
     if (existing?.client) return existing.client;
 
@@ -167,11 +184,17 @@ export class P2pService {
     peer.client = new Promise<FileClient>((resolve, reject) => {
       const timer = setTimeout(() => {
         console.warn('[P2P] Connexion directe impossible avec', ownerId);
-        this.forget(ownerId);
-        reject(new P2pError('failed'));
+        peer.fail?.(new P2pError('failed'));
       }, CONNECT_TIMEOUT_MS);
+      peer.fail = (error) => {
+        clearTimeout(timer);
+        clearTimeout(peer.notShared);
+        if (this.peers.get(ownerId) === peer) this.forget(ownerId);
+        reject(error);
+      };
       channel.addEventListener('open', () => {
         clearTimeout(timer);
+        clearTimeout(peer.notShared);
         console.debug('[P2P] Canal ouvert avec', ownerId);
         // Canal fermé ou muet : on oublie cette connexion, la suivante en ouvre une neuve.
         const onDead = () => {
@@ -185,7 +208,7 @@ export class P2pService {
     void (async () => {
       const offer = await peer.connection.createOffer();
       await peer.connection.setLocalDescription(offer);
-      this.sync.sendSignal(ownerId, { sdp: peer.connection.localDescription!.toJSON() });
+      this.sync.sendSignal(ownerId, { sdp: peer.connection.localDescription!.toJSON(), mediaId });
     })();
     return peer.client;
   }
@@ -208,6 +231,12 @@ export class P2pService {
   /** Offre, réponse et candidats relayés par le serveur. */
   private async onSignal(from: string, data: Signal): Promise<void> {
     if (data.sdp?.type === 'offer') {
+      // Ce participant a peut-être le salon ouvert dans plusieurs onglets : seul
+      // celui qui partage le média demandé répond (sans toucher à ses connexions).
+      if (data.mediaId && !this.shared.has(data.mediaId)) {
+        this.sync.sendSignal(from, { error: 'not-shared', mediaId: data.mediaId });
+        return;
+      }
       // Un spectateur se connecte à ce participant : on répond et on sert ses demandes.
       this.forget(from);
       const peer = this.newPeer(from);
@@ -224,6 +253,16 @@ export class P2pService {
     }
     const peer = this.peers.get(from);
     if (!peer) return;
+    if (data.error === 'not-shared') {
+      // Un onglet qui ne partage pas ce média : on laisse le temps à celui qui le partage.
+      if (peer.connection.remoteDescription || peer.notShared) return;
+      peer.notShared = setTimeout(() => {
+        if (this.peers.get(from) === peer && !peer.connection.remoteDescription) {
+          peer.fail?.(new P2pError('not-shared'));
+        }
+      }, OTHER_TAB_GRACE_MS);
+      return;
+    }
     if (data.sdp?.type === 'answer') {
       await peer.connection.setRemoteDescription(data.sdp);
       await this.flushCandidates(peer);

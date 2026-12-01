@@ -144,15 +144,44 @@ describe('LiveSharing (qualité adaptée)', () => {
       expect(FakePeerConnection.all[0].remoteDescription).toEqual({ type: 'answer', sdp: 'réponse' });
     });
 
-    it('celui qui partage ne diffuse plus ce média : échec explicite', async () => {
-      const sharing = new LiveSharing(send);
-      const watching = sharing.watch('m1', 'alex', vi.fn());
-      await settle();
+    it('celui qui partage ne diffuse plus ce média : échec explicite, après 3 s laissées aux autres onglets', async () => {
+      vi.useFakeTimers();
+      try {
+        const sharing = new LiveSharing(send);
+        const watching = sharing.watch('m1', 'alex', vi.fn());
+        const result = expect(watching).rejects.toEqual(new P2pError('not-shared'));
+        await vi.advanceTimersByTimeAsync(0);
 
-      await sharing.onSignal('alex', { live: { mediaId: 'm1', by: 'sharer' }, error: 'not-shared' });
+        await sharing.onSignal('alex', { live: { mediaId: 'm1', by: 'sharer' }, error: 'not-shared' });
+        await vi.advanceTimersByTimeAsync(2_900);
+        expect(FakePeerConnection.all[0].closed).toBe(false);
+        await vi.advanceTimersByTimeAsync(200);
 
-      await expect(watching).rejects.toEqual(new P2pError('not-shared'));
-      expect(FakePeerConnection.all[0].closed).toBe(true);
+        await result;
+        expect(FakePeerConnection.all[0].closed).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('salon ouvert dans deux onglets chez celui qui partage : l’onglet qui partage répond, l’autre est ignoré', async () => {
+      vi.useFakeTimers();
+      try {
+        const sharing = new LiveSharing(send);
+        const watching = sharing.watch('m1', 'alex', vi.fn());
+        await vi.advanceTimersByTimeAsync(0);
+
+        // L'onglet sans le média répond le premier « pas partagé », puis celui qui le partage répond.
+        await sharing.onSignal('alex', { live: { mediaId: 'm1', by: 'sharer' }, error: 'not-shared' });
+        await sharing.onSignal('alex', { live: { mediaId: 'm1', by: 'sharer' }, sdp: { type: 'answer', sdp: 'réponse' } });
+        FakePeerConnection.all[0].become('connected');
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        await expect(watching).resolves.toBeDefined();
+        expect(FakePeerConnection.all[0].closed).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('aucune connexion en 15 s : échec (réseau trop strict)', async () => {
