@@ -25,6 +25,7 @@ propre copie.
 | POST | `/rooms/current/code` | jeton de salon + `X-Host-Token` | - | `200 Room` (nouveau code) |
 | DELETE | `/rooms/current` | jeton de salon + `X-Host-Token` | - | `204` |
 | GET | `/media?page=1&limit=5` | jeton de salon | - | `200 Page<Media>` |
+| GET | `/media/all` | jeton de salon | - | `200 Media[]` : tous les médias du salon, du plus ancien au plus récent (2000 au plus), pour l'arborescence des fichiers |
 | POST | `/media` | jeton de salon | multipart : `file`, `title`, `folder?` | `201 Media` |
 | POST | `/media/local` | jeton de salon | JSON : `{title, duration, kind, originalName?, mimeType?, size?}` | `201 Media` (`source: "local"`) |
 | POST | `/media/p2p` | jeton de salon | JSON : comme `/media/local` | `201 Media` (`source: "p2p"`, `owner` : le participant du jeton) |
@@ -52,6 +53,8 @@ qu'à son propre salon et à ses médias.
 - `name` : nom d'affichage, 1 à 30 caractères après suppression des espaces
   autour.
 - `Media` : `{ id, source, duration, folder, owner, kind, title, originalName, mimeType, size, createdAt }`,
+  `addedBy` : `{ id, name }` du participant qui a ajouté le média (envoi, fichier ou
+  dossier local, partage direct), ou `null` pour un média ajouté avant décembre 2026 ;
   `owner` : `{ id, name }` du participant qui partage un média `source: "p2p"`
   (partage direct entre navigateurs, voir SYNC_PROTOCOL.md), sinon `null` ;
   `/media/:id/url` renvoie `url: null` et `/media/:id/download` `409` pour un

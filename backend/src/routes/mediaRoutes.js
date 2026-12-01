@@ -9,6 +9,8 @@ import { Media } from "../models/Media.js";
 import { attachmentHeader } from "../storage/s3Storage.js";
 
 const UNKNOWN_MEDIA = "Média inconnu";
+/** GET /media/all : au plus autant de médias (l'arborescence n'est pas paginée). */
+const MAX_ALL_MEDIA = 2000;
 
 /** Nom de dossier nettoyé (1 à 200 caractères), ou null. */
 function folderName(value) {
@@ -106,6 +108,7 @@ export function mediaRoutes({ storage }) {
         duration: media.duration ?? null,
         folder: media.folder ?? null,
         owner: media.source === "p2p" ? { id: ownerId, name: ownerName } : null,
+        addedBy: ownerId ? { id: ownerId, name: ownerName } : null,
       }));
 
       console.log(`[media] ${publicItems.length} média(s) envoyé(s) sur ${total}`);
@@ -145,6 +148,8 @@ export function mediaRoutes({ storage }) {
         title: req.body.title || req.file.originalname,
         originalName: req.file.originalname,
         folder: folderName(req.body.folder),
+        ownerId: req.participant.id,
+        ownerName: req.participant.name,
         storageKey: key,
         mimeType: req.file.mimetype,
         size: req.file.size,
@@ -184,13 +189,32 @@ export function mediaRoutes({ storage }) {
         return res.status(400).json({ message: checked.error });
       }
 
-      const media = await Media.create({ roomId: req.room.id, ...checked.value });
+      const media = await Media.create({
+        roomId: req.room.id,
+        ...checked.value,
+        ownerId: req.participant.id,
+        ownerName: req.participant.name,
+      });
 
       console.log(`[media] Média local déclaré : ${media.id} (${media.duration.toFixed(1)} s)`);
       roomEvents.emit("media:changed", req.room.id);
       res.status(201).json(media.toPublic());
     } catch (error) {
       console.error("[media] Erreur pendant la déclaration du média local", error);
+      next(error);
+    }
+  });
+
+  /**
+   * Tous les médias du salon d'un coup (arborescence des fichiers par
+   * participant), du plus ancien au plus récent, MAX_ALL_MEDIA au plus.
+   */
+  router.get("/all", roomAuth, async (req, res, next) => {
+    try {
+      const items = await Media.find({ roomId: req.room.id }).sort({ createdAt: 1 }).limit(MAX_ALL_MEDIA);
+      res.json(items.map((media) => media.toPublic()));
+    } catch (error) {
+      console.error("[media] Erreur de lecture de tous les médias", error);
       next(error);
     }
   });
@@ -254,7 +278,7 @@ export function mediaRoutes({ storage }) {
         const checked = localMedia({ ...item, title });
         if (checked.error) return invalid(`${item?.originalName ?? "?"} : ${checked.error}`);
         if (!checked.value.originalName) return invalid("Chemin du fichier requis dans le dossier");
-        const owner = source === "p2p" ? { ownerId: req.participant.id, ownerName: req.participant.name } : {};
+        const owner = { ownerId: req.participant.id, ownerName: req.participant.name };
         documents.push({ roomId: req.room.id, ...checked.value, source, ...owner, folder });
       }
 

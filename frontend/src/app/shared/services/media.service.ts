@@ -48,6 +48,11 @@ export class MediaService {
     return this.http.post<Media[]>('/api/media/p2p-folder', { folder, items });
   }
 
+  /** Tous les médias du salon d'un coup (arborescence des fichiers par participant). */
+  all() {
+    return this.http.get<Media[]>('/api/media/all');
+  }
+
   /** Tous les médias d'un dossier du salon. */
   folder(name: string) {
     return this.http.get<Media[]>('/api/media/folder', { params: { name } });

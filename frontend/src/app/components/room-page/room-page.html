@@ -45,4 +45,6 @@
 
 <app-chat class="area-chat" />
 
+<app-media-tree class="area-tree" [activeMediaId]="current()?.id ?? null" (selected)="play($event)" />
+
 <app-media-library class="area-library" [activeMediaId]="current()?.id ?? null" (selected)="play($event)" />

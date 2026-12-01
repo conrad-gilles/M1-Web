@@ -81,7 +81,12 @@ les courtes vidéos de `e2e/fixtures/` (MP4, MKV, AVI, son silencieux) pour la v
 
 Dans un salon, la barre du salon (code, actions, participants) occupe
 l'en-tête, à la place du nom du site. Sur ordinateur, le premier écran montre
-ensuite le lecteur et la discussion côte à côte, à la même
+ensuite le lecteur (la moitié de la largeur), la discussion et les **fichiers
+par participant** (un quart chacun) : une arborescence avec une branche par
+participant (en ligne ou non) et ce qu'il a ajouté (envoyé, fichier local,
+partage direct), dans ses dossiers ; recherche, tout déplier / replier, un
+clic lance le fichier pour tout le salon (un partage direct dont l'auteur est
+parti est grisé). Ces cases sont côte à côte, à la même
 hauteur ; l'ajout d'un média et la liste des médias sont juste en dessous (la
 page défile). Le cadre de la vidéo a toujours la même taille : 16:9 (1080p),
 la moitié de la largeur de l'écran sur ordinateur, sans

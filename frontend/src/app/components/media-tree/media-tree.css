@@ -1,0 +1,130 @@
+:host { display: block; }
+
+/* Carte de la même hauteur que le lecteur (voir room-page.css) : la liste défile seule. */
+.tree-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 0.75rem 1rem;
+}
+
+.tree-card h2 { margin: 0; font-size: 1.1rem; }
+
+.search { width: 100%; padding: 0.5rem 0.7rem; }
+
+.tools { display: flex; gap: 0.4rem; }
+
+.tools button {
+  flex: 1;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.empty,
+.nothing {
+  margin: 0.3rem 0 0.3rem 1.6rem;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+/* Arborescence : chaque niveau en retrait, relié par un trait vertical. */
+.tree,
+.tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree ul {
+  margin-left: 0.85rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--border);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 2.1rem;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.9rem;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border-radius: 0.4rem;
+}
+
+.row:hover:not(:disabled) { background: var(--soft-bg); }
+
+.row.user { font-weight: 700; }
+
+.row.file.active {
+  color: white;
+  background: var(--accent);
+}
+
+.row.unavailable { opacity: 0.55; }
+
+.chevron {
+  display: inline-block;
+  width: 0.8rem;
+  font-size: 0.75rem;
+  opacity: 0.7;
+  transition: transform 0.15s ease;
+}
+
+.chevron.open { transform: rotate(90deg); }
+
+.icon { flex: none; }
+
+.label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.you {
+  margin-left: 0.35rem;
+  padding: 0 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 400;
+  border-radius: 999px;
+  color: var(--badge-fg);
+  background: var(--badge-bg);
+}
+
+/* Étiquettes à droite, comme dans un explorateur : état ou type du fichier. */
+.tag,
+.count {
+  flex: none;
+  font-size: 0.75rem;
+  font-style: italic;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.tag.on { color: var(--success-fg); }
+.tag.off { color: var(--error-fg); }
+.tag.p2p { color: var(--success-fg); }
+.row.file.active .tag { color: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron { transition: none; }
+}
+
+/* Téléphone : hauteur bornée, cibles plus grandes. */
+@media (max-width: 999px) {
+  .scroll { max-height: 22rem; }
+  .row { min-height: 2.75rem; }
+}

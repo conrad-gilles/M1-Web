@@ -1,0 +1,94 @@
+<article class="card tree-card">
+  <h2>{{ t('tree.title') }}</h2>
+
+  <input
+    type="search"
+    class="search"
+    [placeholder]="t('tree.search')"
+    [attr.aria-label]="t('tree.search')"
+    [value]="query()"
+    (input)="onSearch($event)"
+  />
+  <div class="tools">
+    <button type="button" (click)="expandAll()">{{ t('tree.expandAll') }}</button>
+    <button type="button" (click)="collapseAll()">{{ t('tree.collapseAll') }}</button>
+  </div>
+
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+
+  <div class="scroll">
+    @if (shown().length === 0) {
+      <p class="empty">{{ searching() ? t('tree.noMatch') : t('tree.empty') }}</p>
+    } @else {
+      <ul class="tree" role="tree" [attr.aria-label]="t('tree.title')">
+        @for (node of shown(); track node.id) {
+          <ng-container *ngTemplateOutlet="item; context: { $implicit: node }" />
+        }
+      </ul>
+    }
+  </div>
+</article>
+
+<!-- Une ligne de l'arborescence, puis ses enfants (si la branche est dépliée). -->
+<ng-template #item let-node>
+  <li
+    role="treeitem"
+    [attr.aria-expanded]="node.type === 'file' ? null : isOpen(node)"
+    [attr.aria-selected]="node.type === 'file' ? node.media.id === activeMediaId() : null"
+  >
+    @if (node.type === 'file') {
+      <button
+        type="button"
+        class="row file"
+        [class.active]="node.media.id === activeMediaId()"
+        [class.unavailable]="node.unavailable"
+        [disabled]="node.unavailable"
+        [title]="node.unavailable ? t('tree.unavailableHint') : t('tree.play', { title: node.label })"
+        (click)="play(node)"
+      >
+        <span class="icon" aria-hidden="true">{{ node.media.kind === 'video' ? '🎬' : '🎵' }}</span>
+        <span class="label">{{ node.label }}</span>
+        @if (node.unavailable) {
+          <span class="tag off">{{ t('tree.unavailable') }}</span>
+        } @else {
+          <span [class]="'tag ' + node.media.source">{{ sourceLabel(node.media) }}</span>
+        }
+      </button>
+    } @else {
+      <button type="button" class="row branch" [class.user]="node.type === 'user'" (click)="toggle(node)">
+        <span class="chevron" [class.open]="isOpen(node)" aria-hidden="true">▸</span>
+        <span class="icon" aria-hidden="true">{{ node.type === 'folder' ? '📁' : node.type === 'user' ? '👤' : '🗂️' }}</span>
+        <span class="label">
+          @if (node.type === 'others') {
+            {{ t('tree.others') }}
+          } @else {
+            {{ node.label }}
+          }
+          @if (node.user?.me) {
+            <span class="you">{{ t('tree.you') }}</span>
+          }
+        </span>
+        @if (node.user) {
+          <span class="tag" [class.on]="node.user.online" [class.off]="!node.user.online">
+            {{ node.user.online ? t('tree.online') : t('tree.offline') }}
+          </span>
+        } @else {
+          <span class="count">{{ count(node) }}</span>
+        }
+      </button>
+      @if (isOpen(node)) {
+        @if (node.children.length === 0) {
+          <p class="nothing">{{ t('tree.nothingShared') }}</p>
+        } @else {
+          <ul role="group">
+            @for (child of node.children; track child.id) {
+              <ng-container *ngTemplateOutlet="item; context: { $implicit: child }" />
+            }
+          </ul>
+        }
+      }
+    }
+  </li>
+</ng-template>

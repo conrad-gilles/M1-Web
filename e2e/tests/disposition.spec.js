@@ -27,6 +27,7 @@ const layout = (page) =>
       stage: video ? box("app-sync-player .stage video") : null,
       videoRatio: video ? video.videoWidth / video.videoHeight : null,
       chat: box("app-chat .chat"),
+      tree: box("app-media-tree .tree-card"),
       add: box(".add-panel"),
       list: box(".list-panel"),
     };
@@ -55,6 +56,11 @@ for (const viewport of [
     }
     expect(zones.chat.left).toBeGreaterThanOrEqual(zones.player.right - 1);
     expect(Math.abs(zones.chat.height - zones.player.height)).toBeLessThanOrEqual(2);
+    // Trois cases sur la rangée : lecteur (la moitié), discussion et fichiers (un quart chacune).
+    expect(zones.tree.left).toBeGreaterThanOrEqual(zones.chat.right - 1);
+    expect(Math.abs(zones.tree.height - zones.player.height)).toBeLessThanOrEqual(2);
+    expect(Math.abs(zones.tree.width - zones.chat.width)).toBeLessThanOrEqual(2);
+    expect(zones.tree.right).toBeLessThanOrEqual(zones.viewport.width);
     // Cadre de taille fixe, en 16:9 (1080p), quelles que soient les proportions de
     // la vidéo (le clip de test est en 4:3 : il tient dedans, réduit).
     expect(zones.videoRatio).not.toBeCloseTo(16 / 9, 1);

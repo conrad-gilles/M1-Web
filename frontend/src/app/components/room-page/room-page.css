@@ -18,25 +18,33 @@
   :host {
     display: grid;
     align-items: start;
-    /* Le lecteur prend la largeur de sa carte (la moitié de l'écran) ; la discussion, le reste. */
-    grid-template-columns: max-content minmax(280px, 1fr);
+    /* Le lecteur prend la largeur de sa carte (la moitié de l'écran) ; la
+       discussion et l'arborescence des fichiers se partagent le reste (un quart chacune). */
+    grid-template-columns: max-content minmax(200px, 1fr) minmax(200px, 1fr);
     grid-template-areas:
-      'bar bar'
-      'player chat'
-      'library library';
+      'bar bar bar'
+      'player chat tree'
+      'library library library';
   }
 
   .room-bar { grid-area: bar; }
   /* Barre du salon dans l'en-tête : plus de ligne pour elle ici. */
   :host(.bar-in-header) {
     grid-template-areas:
-      'player chat'
-      'library library';
+      'player chat tree'
+      'library library library';
   }
   .area-player { grid-area: player; }
   /* La discussion prend la hauteur du lecteur (sans l'agrandir), 22rem au moins. */
   .area-chat {
     grid-area: chat;
+    align-self: stretch;
+    contain: size;
+    min-height: 22rem;
+  }
+  /* L'arborescence aussi : la hauteur du lecteur, sa liste défile seule. */
+  .area-tree {
+    grid-area: tree;
     align-self: stretch;
     contain: size;
     min-height: 22rem;

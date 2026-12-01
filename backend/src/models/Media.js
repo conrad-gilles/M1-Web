@@ -19,7 +19,8 @@ const schema = new mongoose.Schema(
     // p2p : rien n'est envoyé au serveur ; le participant qui partage le
     // fichier le diffuse directement aux autres navigateurs (WebRTC).
     source: { type: String, enum: ["upload", "local", "p2p"], default: "upload" },
-    // Participant qui partage un média p2p (identifiant et nom d'affichage).
+    // Participant qui a ajouté le média (envoi, fichier local, dossier) ou
+    // qui le partage en direct (p2p, obligatoire) : identifiant et nom.
     ownerId: {
       type: String,
       required() {
@@ -71,6 +72,7 @@ schema.methods.toPublic = function () {
     duration: this.duration ?? null,
     folder: this.folder ?? null,
     owner: this.source === "p2p" ? { id: this.ownerId, name: this.ownerName } : null,
+    addedBy: this.ownerId ? { id: this.ownerId, name: this.ownerName } : null,
     kind: this.kind,
     title: this.title,
     originalName: this.originalName,

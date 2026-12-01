@@ -205,9 +205,45 @@ test("pagination : page et limit, médias du salon uniquement, du plus récent a
   );
   assert.deepEqual(body.items.map((item) => item.title), ["C", "B"]);
   assert.deepEqual(Object.keys(body.items[0]).sort(), [
-    "createdAt", "duration", "folder", "id", "kind", "mimeType", "originalName", "owner", "size", "source", "title",
+    "addedBy", "createdAt", "duration", "folder", "id", "kind", "mimeType", "originalName", "owner", "size", "source", "title",
   ]);
   assert.deepEqual({ source: body.items[0].source, duration: body.items[0].duration }, { source: "upload", duration: null });
+  // Qui a ajouté le média (pour l'arborescence par participant) ; pas de « owner » hors partage direct.
+  assert.deepEqual(body.items[0].addedBy, { id: host.participant.id, name: "Hôte" });
+  assert.equal(body.items[0].owner, null);
+});
+
+test("tous les médias du salon d'un coup, du plus ancien au plus récent, avec qui les a ajoutés", async () => {
+  const host = await t.createRoom("Alex");
+  const guest = await t.joinRoom(host.room.code, "Sam");
+  const other = await t.createRoom();
+  for (const title of ["A", "B", "C"]) await t.upload(host.token, { title, file: mp3() });
+  await t.json("POST", "/api/media/local", {
+    token: guest.token,
+    body: { title: "Film de Sam", duration: 5400, kind: "video" },
+  });
+  await t.json("POST", "/api/media/local-folder", {
+    token: guest.token,
+    body: { folder: "Série", items: [{ originalName: "ep01.mkv", duration: 1500, kind: "video" }] },
+  });
+  await t.upload(other.token, { title: "Autre salon", file: mp3() });
+
+  const r = await t.json("GET", "/api/media/all", { token: host.token });
+  const items = await r.json();
+
+  assert.equal(r.status, 200);
+  assert.deepEqual(
+    items.map(({ title, source, addedBy }) => [title, source, addedBy?.name]),
+    [
+      ["A", "upload", "Alex"],
+      ["B", "upload", "Alex"],
+      ["C", "upload", "Alex"],
+      ["Film de Sam", "local", "Sam"],
+      ["ep01.mkv", "local", "Sam"],
+    ],
+  );
+  assert.equal(items[3].addedBy.id, guest.participant.id);
+  assert.equal((await t.json("GET", "/api/media/all")).status, 401);
 });
 
 test("pagination : limit est plafonné à 20 et page à 1 minimum", async () => {

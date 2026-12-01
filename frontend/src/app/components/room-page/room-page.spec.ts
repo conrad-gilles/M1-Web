@@ -1,3 +1,4 @@
+import { MediaTreeComponent } from '../media-tree/media-tree';
 import { HeaderSlotService } from '../../shared/layout/header-slot.service';
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -20,6 +21,13 @@ class MediaLibraryStubComponent {
   readonly activeMediaId = input<string | null>(null);
   readonly selected = output<Media>();
   readonly removed = output<Media>();
+}
+
+/** Remplace l'arborescence des fichiers, testée dans son propre spec. */
+@Component({ selector: 'app-media-tree', template: '' })
+class MediaTreeStubComponent {
+  readonly activeMediaId = input<string | null>(null);
+  readonly selected = output<Media>();
 }
 
 /** Remplace le lecteur synchronisé, testé dans son propre spec. */
@@ -104,8 +112,8 @@ describe('RoomPageComponent', () => {
         { provide: MatSnackBar, useValue: snackBar },
       ],
     }).overrideComponent(RoomPageComponent, {
-      remove: { imports: [MediaLibraryComponent, SyncPlayerComponent] },
-      add: { imports: [MediaLibraryStubComponent, SyncPlayerStubComponent] },
+      remove: { imports: [MediaLibraryComponent, SyncPlayerComponent, MediaTreeComponent] },
+      add: { imports: [MediaLibraryStubComponent, SyncPlayerStubComponent, MediaTreeStubComponent] },
     });
     http = TestBed.inject(HttpTestingController);
   });

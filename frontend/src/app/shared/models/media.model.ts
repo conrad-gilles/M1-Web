@@ -9,6 +9,8 @@ export interface Media {
   source: 'upload' | 'local' | 'p2p';
   /** Participant who streams a `p2p` media from their device (null otherwise). */
   owner: { id: string; name: string } | null;
+  /** Participant who added the media (any source); null for media added before December 2026. */
+  addedBy?: { id: string; name: string } | null;
   /** Duration in seconds, known for a local media; null for an upload. */
   duration: number | null;
   /**
