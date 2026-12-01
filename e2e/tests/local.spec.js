@@ -29,7 +29,8 @@ async function declareLocal(page, file, title) {
   const card = page.locator("app-local-media");
   await card.getByRole("textbox", { name: "Titre" }).fill(title);
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(file);
-  await expect(card.getByText(/Durée : 0:08 \(vidéo\)/)).toBeVisible();
+  // L'ajout commence dès le choix du fichier : la durée lue ne s'affiche qu'un instant,
+  // on attend donc directement le résultat.
   await expect(card.getByText("chacun lira sa propre copie")).toBeVisible();
 }
 

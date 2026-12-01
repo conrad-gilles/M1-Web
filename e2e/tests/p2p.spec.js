@@ -17,7 +17,8 @@ async function shareLive(page, title) {
   const card = p2pCard(page);
   await card.getByRole("textbox", { name: "Titre" }).fill(title);
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(CLIP);
-  await expect(card.getByText(/Durée : 0:08 \(vidéo\)/)).toBeVisible();
+  // Le partage commence dès le choix du fichier : la durée lue ne s'affiche qu'un instant,
+  // on attend donc directement le résultat.
   await expect(card.getByText("est partagé en direct depuis votre appareil")).toBeVisible();
 }
 
@@ -69,8 +70,13 @@ test("qualité adaptée : Sam voit ce que joue le lecteur d'Alex et pilote tout 
 
   // Retour en qualité originale : le fichier, à la position du salon.
   await sam.getByRole("button", { name: "Originale" }).click();
+  // On attend le nouveau lecteur (le fichier), pas l'ancien (la diffusion) qui disparaît.
+  await sam.waitForFunction(
+    () => (document.querySelector("app-sync-player video")?.currentSrc ?? "").includes("/p2p-stream/"),
+    null,
+    { timeout: 30_000 },
+  );
   await readyVideo(sam);
-  expect(await sam.evaluate(() => document.querySelector("app-sync-player video").currentSrc)).toContain("/p2p-stream/");
   await expect.poll(async () => (await player(sam)).time).toBeGreaterThan(4.9);
   expect((await player(page)).paused).toBe(true);
 
