@@ -6,7 +6,8 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { I18nService } from '../../shared/i18n/i18n.service';
 import { User } from '../../shared/models/user.model';
 import { AuthService } from '../../shared/services/auth.service';
-import { AuthMode, AuthPageComponent, passwordRules, safeReturnUrl } from './auth-page';
+import { passwordRules } from '../../shared/validation/account-rules';
+import { AuthMode, AuthPageComponent, safeReturnUrl } from './auth-page';
 
 const REESE: User = {
   id: 'u1',

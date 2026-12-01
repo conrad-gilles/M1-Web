@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createRoom, joinRoom, newPerson } from "./helpers.js";
+import { PASSWORD, createRoom, joinRoom, login, newPerson, register, uniqueUsername as unique } from "./helpers.js";
 
 /*
  * Comptes facultatifs : inscription, connexion, déconnexion, et les invités
@@ -7,29 +7,9 @@ import { createRoom, joinRoom, newPerson } from "./helpers.js";
  * tests est partagée pendant la série : chaque test prend un pseudo unique.
  */
 
-const PASSWORD = "mot-de-passe-solide";
-let counter = 0;
-/** Pseudo unique (20 caractères au plus). */
-const unique = (base) => `${base}${Date.now().toString(36).slice(-5)}${(counter += 1)}`;
-
 const header = (page) => page.locator("header");
 const account = (page) => header(page).locator(".account");
 const loginLink = (page) => header(page).getByRole("link", { name: "Se connecter" });
-
-async function register(page, username, password = PASSWORD) {
-  await page.goto("/inscription");
-  await page.getByLabel("Pseudo").fill(username);
-  await page.getByLabel("Mot de passe", { exact: true }).fill(password);
-  await page.getByLabel("Confirmer le mot de passe").fill(password);
-  await page.getByRole("button", { name: "Créer mon compte" }).click();
-}
-
-async function login(page, username, password = PASSWORD) {
-  await page.goto("/connexion");
-  await page.getByLabel("Pseudo").fill(username);
-  await page.getByLabel("Mot de passe", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Se connecter" }).click();
-}
 
 test("inscription : le compte s'affiche dans l'en-tête et reste connecté après un rechargement", async ({ page }) => {
   const username = unique("Reese");

@@ -1,42 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  AbstractControl,
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  ValidationErrors,
-  ValidatorFn,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { I18nService } from '../../shared/i18n/i18n.service';
 import { AuthService } from '../../shared/services/auth.service';
-
-/** Mêmes règles que le backend (backend/src/config.js). */
-export const USERNAME_PATTERN = /^\s*[A-Za-z0-9_-]{3,20}\s*$/;
-export const PASSWORD_MIN_LENGTH = 8;
-export const PASSWORD_MAX_BYTES = 72;
+import { USERNAME_PATTERN, passwordRules, sameValues } from '../../shared/validation/account-rules';
 
 export type AuthMode = 'login' | 'register';
-
-/**
- * Mot de passe d'un nouveau compte : 8 caractères au moins (comptés comme le
- * serveur, un emoji vaut un caractère) et 72 octets au plus (limite de bcrypt).
- */
-export const passwordRules: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
-  const value = String(control.value ?? '');
-  if (!value) return null; // « requis » est signalé à part
-  const ok = [...value].length >= PASSWORD_MIN_LENGTH && new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES;
-  return ok ? null : { password: true };
-};
-
-/** Les deux mots de passe saisis à l'inscription doivent être identiques. */
-const samePasswords: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
-  const confirm = group.get('confirm');
-  if (!confirm?.enabled || !confirm.value) return null;
-  return group.get('password')?.value === confirm.value ? null : { mismatch: true };
-};
 
 /**
  * Adresse où revenir après la connexion (`?retour=/rooms/K7P2QX`). Seuls les
@@ -91,7 +61,7 @@ export class AuthPageComponent {
         { nonNullable: true, validators: [Validators.required] },
       ),
     },
-    { validators: samePasswords },
+    { validators: sameValues('password', 'confirm') },
   );
 
   /** Message d'erreur d'un champ touché, ou ''. */

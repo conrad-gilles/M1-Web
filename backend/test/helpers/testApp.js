@@ -27,6 +27,11 @@ export function sessionCookie(response) {
 /**
  * Démarre l'application sur un port libre, avec une base simulée en mémoire
  * et un stockage dans un dossier temporaire.
+ *
+ * Attention : la base simulée remplace les méthodes des modèles Mongoose,
+ * qui sont partagés. Démarrer une seconde application dans un même fichier
+ * redirige aussi la première vers la nouvelle base : placer ces tests en fin
+ * de fichier.
  */
 export async function startTestApp({ limits = { creationsPerHour: Infinity }, auth = TEST_AUTH } = {}) {
   const db = installFakeDb(Room, Media, User);

@@ -108,6 +108,70 @@ describe('AuthService', () => {
     }
   });
 
+  it('profil : PATCH du nom affiché et de la couleur, le compte est mis à jour', () => {
+    service.user.set(REESE);
+    service.updateProfile({ displayName: 'Reese D.', avatarColor: 'pink' }).subscribe();
+
+    const request = http.expectOne({ method: 'PATCH', url: '/api/auth/me' });
+    expect(request.request.body).toEqual({ displayName: 'Reese D.', avatarColor: 'pink' });
+    request.flush({ user: { ...REESE, displayName: 'Reese D.', avatarColor: 'pink' } });
+
+    expect(service.user()?.displayName).toBe('Reese D.');
+    expect(service.user()?.avatarColor).toBe('pink');
+  });
+
+  it('nouveau mot de passe : envoie l’actuel et le nouveau', () => {
+    service.user.set(REESE);
+    service.changePassword('ancien-mot-de-passe', 'nouveau-mot-de-passe').subscribe();
+
+    const request = http.expectOne({ method: 'POST', url: '/api/auth/password' });
+    expect(request.request.body).toEqual({ current: 'ancien-mot-de-passe', next: 'nouveau-mot-de-passe' });
+    request.flush({ user: REESE });
+    expect(service.user()).toEqual(REESE);
+  });
+
+  it('suppression du compte : DELETE avec le mot de passe dans le corps, puis plus de compte', () => {
+    service.user.set(REESE);
+    service.deleteAccount('mot-de-passe-solide').subscribe();
+
+    const request = http.expectOne({ method: 'DELETE', url: '/api/auth/me' });
+    expect(request.request.body).toEqual({ password: 'mot-de-passe-solide' });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(service.user()).toBeNull();
+  });
+
+  it('suppression refusée : le compte reste', () => {
+    service.user.set(REESE);
+    service.deleteAccount('faux').subscribe({ error: () => undefined });
+    http
+      .expectOne('/api/auth/me')
+      .flush({ message: 'Mot de passe actuel incorrect' }, { status: 403, statusText: 'Forbidden' });
+
+    expect(service.user()).toEqual(REESE);
+  });
+
+  it('whenChecked : vérifie la session une seule fois, puis donne le compte', async () => {
+    const results: (User | null)[] = [];
+    service.whenChecked().subscribe((user) => results.push(user));
+    service.whenChecked().subscribe((user) => results.push(user)); // pas de seconde requête
+
+    http.expectOne('/api/auth/me').flush({ user: REESE });
+    await new Promise((resolve) => setTimeout(resolve)); // toObservable émet après un tour
+
+    expect(results).toEqual([REESE, REESE]);
+  });
+
+  it('whenChecked : session déjà vérifiée, réponse sans nouvelle requête', async () => {
+    service.refresh();
+    http.expectOne('/api/auth/me').flush({ message: 'Connexion requise' }, { status: 401, statusText: 'Unauthorized' });
+
+    let result: User | null | undefined;
+    service.whenChecked().subscribe((user) => (result = user));
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(result).toBeNull();
+  });
+
   it('isAccountRequest : seulement les routes /api/auth/', () => {
     expect(isAccountRequest('/api/auth/me')).toBe(true);
     expect(isAccountRequest('/api/auth/login')).toBe(true);

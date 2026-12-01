@@ -1,0 +1,112 @@
+<section class="profile">
+  @if (user(); as current) {
+    <h1>{{ t('profile.title') }}</h1>
+    <p class="username">{{ t('profile.username', { username: current.username }) }}</p>
+
+    <!-- Profil : nom affiché et couleur de l'avatar. -->
+    <article class="card">
+      <h2>{{ t('profile.section') }}</h2>
+      <form [formGroup]="profileForm" (ngSubmit)="saveProfile()">
+        <div class="preview">
+          <app-avatar [name]="previewName()" [color]="profileForm.controls.avatarColor.value" style="--avatar-size: 3rem" />
+          <b>{{ previewName() }}</b>
+        </div>
+
+        <div class="field">
+          <label for="profile-name">{{ t('profile.displayName') }}</label>
+          <input
+            id="profile-name"
+            formControlName="displayName"
+            [attr.maxlength]="maxName"
+            [placeholder]="current.username"
+            autocomplete="nickname"
+            aria-describedby="profile-name-help"
+          />
+          <small id="profile-name-help">{{ t('profile.displayNameHelp') }}</small>
+        </div>
+
+        <fieldset class="colors">
+          <legend>{{ t('profile.color') }}</legend>
+          @for (color of colors; track color) {
+            <label class="swatch" [attr.data-color]="color">
+              <input type="radio" formControlName="avatarColor" [value]="color" [attr.value]="color" [attr.aria-label]="colorName(color)" />
+              <span aria-hidden="true"></span>
+            </label>
+          }
+        </fieldset>
+
+        <button type="submit" [disabled]="profileForm.invalid || pending() !== null">
+          {{ pending() === 'profile' ? t('profile.saving') : t('profile.save') }}
+        </button>
+      </form>
+      @if (status().profile; as result) {
+        <p class="message" [class.ok]="result.kind === 'ok'" [class.error]="result.kind === 'error'" role="status">
+          {{ server(result.text) }}
+        </p>
+      }
+    </article>
+
+    <!-- Nouveau mot de passe : l'actuel est demandé, les autres sessions sont fermées. -->
+    <article class="card">
+      <h2>{{ t('profile.passwordSection') }}</h2>
+      <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+        <!-- Pseudo caché : les gestionnaires de mots de passe savent quel compte mettre à jour. -->
+        <input type="text" class="visually-hidden" [value]="current.username" autocomplete="username" tabindex="-1" aria-hidden="true" readonly />
+        <div class="field">
+          <label for="profile-current">{{ t('profile.current') }}</label>
+          <input id="profile-current" type="password" formControlName="current" autocomplete="current-password" />
+          @if (fieldError(passwordForm.controls.current, 'required'); as message) {
+            <span class="field-error" role="alert">{{ message }}</span>
+          }
+        </div>
+        <div class="field">
+          <label for="profile-next">{{ t('profile.newPassword') }}</label>
+          <input id="profile-next" type="password" formControlName="next" autocomplete="new-password" aria-describedby="profile-next-help" />
+          <small id="profile-next-help">{{ t('auth.passwordHelp') }}</small>
+          @if (fieldError(passwordForm.controls.next, 'password'); as message) {
+            <span class="field-error" role="alert">{{ message }}</span>
+          }
+        </div>
+        <div class="field">
+          <label for="profile-confirm">{{ t('profile.confirmNew') }}</label>
+          <input id="profile-confirm" type="password" formControlName="confirm" autocomplete="new-password" />
+          @if (fieldError(passwordForm.controls.confirm, 'required'); as message) {
+            <span class="field-error" role="alert">{{ message }}</span>
+          } @else if (passwordForm.hasError('mismatch') && passwordForm.controls.confirm.touched) {
+            <span class="field-error" role="alert">{{ t('auth.mismatch') }}</span>
+          }
+        </div>
+        <button type="submit" [disabled]="pending() !== null">
+          {{ pending() === 'password' ? t('profile.changingPassword') : t('profile.changePassword') }}
+        </button>
+      </form>
+      @if (status().password; as result) {
+        <p class="message" [class.ok]="result.kind === 'ok'" [class.error]="result.kind === 'error'" role="status">
+          {{ server(result.text) }}
+        </p>
+      }
+    </article>
+
+    <!-- Suppression : définitive, mot de passe et case à cocher exigés. -->
+    <article class="card danger-zone">
+      <h2>{{ t('profile.deleteSection') }}</h2>
+      <p>{{ t('profile.deleteWarning') }}</p>
+      <form [formGroup]="deleteForm" (ngSubmit)="deleteAccount()">
+        <div class="field">
+          <label for="profile-delete-password">{{ t('profile.deletePassword') }}</label>
+          <input id="profile-delete-password" type="password" formControlName="password" autocomplete="current-password" />
+        </div>
+        <label class="inline">
+          <input type="checkbox" formControlName="understood" />
+          {{ t('profile.deleteUnderstood') }}
+        </label>
+        <button type="submit" class="danger" [disabled]="deleteForm.invalid || pending() !== null">
+          {{ pending() === 'delete' ? t('profile.deleting') : t('profile.deleteButton') }}
+        </button>
+      </form>
+      @if (status().delete; as result) {
+        <p class="message error" role="alert">{{ server(result.text) }}</p>
+      }
+    </article>
+  }
+</section>

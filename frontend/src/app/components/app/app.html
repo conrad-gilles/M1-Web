@@ -16,9 +16,12 @@
       }
     }
     @if (auth.user(); as user) {
-      <span class="account" role="group" [attr.aria-label]="t('app.account', { name: user.displayName })">
-        <span class="avatar" [attr.data-color]="user.avatarColor" aria-hidden="true">{{ initial(user) }}</span>
-        <span class="account-name">{{ user.displayName }}</span>
+      <span class="account">
+        <!-- Avatar et nom : lien vers « Mon compte » (sur téléphone, l'avatar seul). -->
+        <a class="account-link" routerLink="/profil" [attr.aria-label]="t('app.account', { name: user.displayName })">
+          <app-avatar [name]="user.displayName" [color]="user.avatarColor" />
+          <span class="account-name">{{ user.displayName }}</span>
+        </a>
         <button type="button" class="logout" (click)="logout()">
           <span class="icon" aria-hidden="true">🚪</span><span class="label">{{ t('app.logout') }}</span>
         </button>

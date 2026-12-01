@@ -41,22 +41,16 @@
   gap: 0.5rem;
 }
 
-.avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  font-weight: 700;
-  color: var(--avatar-fg);
-  background: var(--avatar-teal);
+/* Avatar et nom : un lien vers « Mon compte ». */
+.account-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  text-decoration: none;
 }
 
-.avatar[data-color='blue'] { background: var(--avatar-blue); }
-.avatar[data-color='purple'] { background: var(--avatar-purple); }
-.avatar[data-color='pink'] { background: var(--avatar-pink); }
-.avatar[data-color='orange'] { background: var(--avatar-orange); }
-.avatar[data-color='green'] { background: var(--avatar-green); }
+.account-link:hover .account-name { text-decoration: underline; }
 
 .account-name {
   max-width: 10rem;

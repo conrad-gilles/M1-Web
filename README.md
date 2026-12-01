@@ -143,6 +143,11 @@ depuis « Se connecter » dans l'en-tête (pages `/connexion` et `/inscription`)
   page, valable 30 jours. Elle est distincte de la session du salon : se
   connecter ou se déconnecter ne fait pas quitter un salon.
 - Après « Se connecter » depuis un salon, on revient dans ce salon.
+- **« Mon compte »** (`/profil`, en cliquant sur son avatar) : changer son
+  nom affiché et la couleur de son avatar, changer son mot de passe (ce qui
+  déconnecte ses autres navigateurs) ou supprimer son compte (définitif).
+  Ces deux dernières actions demandent le mot de passe actuel. Le pseudo,
+  lui, ne change pas.
 
 Détails de sécurité (limites d'essais, réponses, cookie) : voir
 [API_CONTRACT.md](Documentation/API_CONTRACT.md), section « Comptes ».

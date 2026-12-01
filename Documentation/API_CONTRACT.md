@@ -26,6 +26,9 @@ propre copie.
 | POST | `/auth/login` | - | JSON : `{username, password}` | `200 { user: User }` + cookie de session |
 | POST | `/auth/logout` | - | JSON : `{}` | `204`, cookie de session effacé |
 | GET | `/auth/me` | cookie de session | - | `200 { user: User }` |
+| PATCH | `/auth/me` | cookie de session | JSON : `{displayName?, avatarColor?}` | `200 { user: User }` |
+| POST | `/auth/password` | cookie de session | JSON : `{current, next}` | `200 { user: User }` + nouveau cookie ; les autres sessions sont fermées |
+| DELETE | `/auth/me` | cookie de session | JSON : `{password}` | `204`, compte supprimé, cookie effacé |
 | POST | `/rooms` | - | `{name}` | `201 RoomAccess` (avec `hostToken`) |
 | POST | `/rooms/:code/join` | - | `{name}` | `200 RoomAccess` |
 | GET | `/rooms/current` | jeton de salon | - | `200 Room` |
@@ -141,8 +144,15 @@ qu'à son propre salon et à ses médias.
 - **Jetons distincts :** un jeton de salon n'ouvre pas de session de compte,
   et un jeton de compte n'ouvre pas de salon (`typ` vérifié).
 - **Sessions fermées :** `ver` doit être la version actuelle du compte. Elle
-  augmente pour fermer toutes ses sessions (par exemple au changement de mot
-  de passe). Un compte supprimé ferme aussi ses sessions.
+  augmente au changement de mot de passe, ce qui ferme toutes les autres
+  sessions ; celle qui a fait le changement reçoit un nouveau cookie. Un
+  compte supprimé ferme aussi ses sessions.
+- **Profil :** seuls `displayName` (30 caractères au plus ; vide = le pseudo)
+  et `avatarColor` changent. Le pseudo est définitif ; un autre champ envoyé
+  est ignoré. Tout est vérifié avant d'enregistrer : pas de demi-changement.
+- **Actions sensibles** (nouveau mot de passe, suppression du compte) : le mot
+  de passe actuel est exigé, une session ouverte ne suffit pas. Un mot de
+  passe faux répond `403` et compte comme une connexion ratée (mêmes limites).
 - **CSRF :** les routes `POST` des comptes n'acceptent que
   `Content-Type: application/json` (`415` sinon), ce qu'un formulaire d'un
   autre site ne peut pas envoyer. `SameSite=Lax` bloque déjà l'envoi du
@@ -184,12 +194,12 @@ Toutes les erreurs ont la forme `{ "message": "…" }`.
 
 | Statut | Cas |
 |---|---|
-| `400` | `Pseudo invalide (3 à 20 caractères : lettres, chiffres, _ ou -)`, `Mot de passe invalide (8 caractères au moins, 72 octets au plus)` (`POST /auth/register`), `Pseudo et mot de passe requis` (`POST /auth/login`), `Titre requis (200 caractères maximum)`, `Durée du média requise (nombre de secondes positif)`, `Type de média requis : audio ou video` (`POST /media/local`), `Nom du dossier requis (200 caractères maximum)`, `Liste de fichiers requise (1000 au plus par envoi)`, `Chemin du fichier requis dans le dossier` (`POST /media/local-folder`, `GET /media/folder`), `Corps JSON invalide`, `Nom d'affichage requis (30 caractères maximum)`, `Fichier requis`, `Format de média non accepté` |
+| `400` | `Pseudo invalide (3 à 20 caractères : lettres, chiffres, _ ou -)`, `Mot de passe invalide (8 caractères au moins, 72 octets au plus)` (`POST /auth/register`, `POST /auth/password`), `Pseudo et mot de passe requis` (`POST /auth/login`), `Rien à modifier`, `Nom affiché invalide (30 caractères maximum)`, `Couleur d'avatar inconnue` (`PATCH /auth/me`), `Titre requis (200 caractères maximum)`, `Durée du média requise (nombre de secondes positif)`, `Type de média requis : audio ou video` (`POST /media/local`), `Nom du dossier requis (200 caractères maximum)`, `Liste de fichiers requise (1000 au plus par envoi)`, `Chemin du fichier requis dans le dossier` (`POST /media/local-folder`, `GET /media/folder`), `Corps JSON invalide`, `Nom d'affichage requis (30 caractères maximum)`, `Fichier requis`, `Format de média non accepté` |
 | `401` | `Pseudo ou mot de passe incorrect` (`POST /auth/login`), `Connexion requise` (cookie de session absent, invalide, expiré, d'une ancienne version ou d'un compte supprimé), `Jeton de salon requis` (en-tête absent), `Salon fermé ou jeton invalide` (jeton falsifié ou expiré, salon fermé ou expiré, participant sorti), `Lien de lecture invalide ou expiré` (route `/stream`) |
-| `403` | `Action réservée à l'hôte du salon` (`X-Host-Token` absent ou faux) |
+| `403` | `Mot de passe actuel incorrect` (`POST /auth/password`, `DELETE /auth/me`), `Action réservée à l'hôte du salon` (`X-Host-Token` absent ou faux) |
 | `404` | `Salon inconnu` (mauvais code à l'entrée), `Média inconnu` (inexistant, appartenant à un autre salon, ou identifiant invalide), `Ressource inconnue` (route `/api` inexistante) |
 | `409` | `Ce pseudo est déjà pris` (`POST /auth/register`), `Salon complet`, `Média local : aucun fichier à télécharger sur le serveur` |
-| `415` | `Corps JSON requis` (`POST /auth/*` avec un autre type de contenu) |
+| `415` | `Corps JSON requis` (`POST`, `PATCH` ou `DELETE` sur `/auth/*` avec un autre type de contenu) |
 | `429` | `Trop de tentatives, réessayez plus tard` (codes erronés), `Trop de salons créés, réessayez plus tard`, `Trop de tentatives de connexion, réessayez dans quelques minutes`, `Trop d'inscriptions depuis cette adresse, réessayez plus tard` |
 | `507` | `Espace de stockage gratuit épuisé : supprimez des médias du salon ou réessayez plus tard.` (`POST /media` : disque plein, ou quota du stockage atteint) |
 | `500` | `Erreur interne du serveur` (erreur inattendue, détail dans les logs uniquement), `Métadonnée supprimée, mais fichier non supprimé` (`DELETE /media/:id`) |

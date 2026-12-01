@@ -171,7 +171,10 @@ describe('AppComponent', () => {
       answerSession(REESE);
 
       const account = root().querySelector('.account')!;
-      expect(account.getAttribute('aria-label')).toBe('Compte de éloïse');
+      // Avatar et nom : un lien vers « Mon compte », nommé même quand le nom est masqué (téléphone).
+      const link = account.querySelector('.account-link')!;
+      expect(link.getAttribute('href')).toBe('/profil');
+      expect(link.getAttribute('aria-label')).toBe('Compte de éloïse');
       const avatar = account.querySelector('.avatar')!;
       expect(avatar.textContent?.trim()).toBe('É');
       expect(avatar.getAttribute('data-color')).toBe('purple');
@@ -214,7 +217,7 @@ describe('AppComponent', () => {
       fixture.detectChanges();
 
       expect(spoken(root().querySelector('.logout')!)).toBe('Log out');
-      expect(root().querySelector('.account')?.getAttribute('aria-label')).toBe('éloïse’s account');
+      expect(root().querySelector('.account-link')?.getAttribute('aria-label')).toBe('éloïse’s account');
     });
   });
 

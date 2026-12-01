@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
-import { BCRYPT_ROUNDS, SECRET, SESSION_TTL_SECONDS } from "../src/config.js";
+import { BCRYPT_ROUNDS, MAX_NAME_LENGTH, SECRET, SESSION_TTL_SECONDS } from "../src/config.js";
 import { User } from "../src/models/User.js";
 import {
   INVALID_PASSWORD,
@@ -138,7 +138,8 @@ test("chaque message d'erreur des comptes a sa traduction anglaise dans le front
 
   // Tous les messages renvoyés par { message: "…" } dans les routes de compte.
   const sent = [...backend.matchAll(/message: "([^"]+)"/g)].map(([, text]) => text);
-  const constants = [INVALID_USERNAME, INVALID_PASSWORD];
+  // Messages construits avec ${…} : invisibles pour la recherche ci-dessus.
+  const constants = [INVALID_USERNAME, INVALID_PASSWORD, `Nom affiché invalide (${MAX_NAME_LENGTH} caractères maximum)`];
   const named = [...backend.matchAll(/const [A-Z_]+ = "([^"]+)";/g)].map(([, text]) => text);
   const all = [...new Set([...sent, ...constants, ...named])];
 

@@ -2,15 +2,15 @@ import { Component, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { I18nService } from '../../shared/i18n/i18n.service';
-import { User } from '../../shared/models/user.model';
 import { AuthService } from '../../shared/services/auth.service';
+import { AvatarComponent } from '../avatar/avatar';
 import { HeaderSlotService } from '../../shared/layout/header-slot.service';
 import { RoomSessionService } from '../../shared/services/room-session.service';
 import { ThemeService } from '../../shared/theme/theme.service';
 
 @Component({
   selector: 'app-root',
-  imports: [NgTemplateOutlet, RouterLink, RouterOutlet],
+  imports: [AvatarComponent, NgTemplateOutlet, RouterLink, RouterOutlet],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -35,11 +35,6 @@ export class AppComponent {
   returnTo(): Record<string, string> {
     const url = this.router.url;
     return url === '/' || url.startsWith('/connexion') || url.startsWith('/inscription') ? {} : { retour: url };
-  }
-
-  /** Initiale du nom affiché, pour l'avatar (un emoji compte pour un caractère). */
-  initial(user: User): string {
-    return ([...user.displayName.trim()][0] ?? '?').toUpperCase();
   }
 
   logout(): void {
