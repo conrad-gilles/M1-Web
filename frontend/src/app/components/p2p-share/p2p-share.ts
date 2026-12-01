@@ -63,6 +63,8 @@ export class P2pShareComponent {
     this.reading.set(true);
     try {
       this.info.set(await this.localFiles.probe(selected));
+      // Choisir le fichier suffit : il est partagé aussitôt sa durée lue.
+      this.share();
     } catch (error) {
       console.warn('[P2pShare] Fichier illisible', error);
       this.file.set(null);

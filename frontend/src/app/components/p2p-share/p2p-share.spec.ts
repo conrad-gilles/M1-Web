@@ -53,15 +53,15 @@ describe('P2pShareComponent', () => {
     expect(root().textContent).toContain('la connexion directe est impossible');
   });
 
-  it('déclare le partage (métadonnées seulement) et garde le fichier sur cet appareil', async () => {
+  it('choisir le fichier suffit : déclaré (métadonnées seulement), il reste sur cet appareil', async () => {
     probe.mockResolvedValue({ duration: 7322.5, kind: 'video' });
     const file = new File(['abc'], 'film.mkv', { type: 'video/x-matroska' });
     const emitted: Media[] = [];
     component.shared.subscribe((media) => emitted.push(media));
-    await choose(file);
-    component.title.setValue('Film en 4K');
+    component.title.setValue('Film en 4K'); // titre à remplir avant de choisir le fichier
+    expect(Array.from(root().querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Partager')).toBe(false);
 
-    component.share();
+    await choose(file);
     const request = http.expectOne('/api/media/p2p');
     expect(request.request.body).toEqual({
       title: 'Film en 4K',

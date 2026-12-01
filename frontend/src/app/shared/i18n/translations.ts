@@ -123,6 +123,9 @@ export const FR = {
   // --- Ajouter un média (upload) ------------------------------------------
   'upload.title': 'Ajouter un média',
   'upload.titleField': 'Titre',
+  'upload.autoStart': 'Titre facultatif (sinon, le nom du fichier). L’envoi commence dès que vous choisissez le fichier ou le dossier.',
+  'local.autoStart': 'Titre facultatif (sinon, le nom du fichier). Le fichier est ajouté au salon dès que vous le choisissez.',
+  'p2p.autoStart': 'Titre facultatif (sinon, le nom du fichier). Le partage commence dès que vous choisissez le fichier ou le dossier.',
   'upload.file': 'Fichier audio ou vidéo',
   'upload.send': 'Envoyer',
   'upload.sending': 'Envoi en cours…',
@@ -391,6 +394,9 @@ export const EN: Record<TranslationKey, string> = {
 
   'upload.title': 'Add a media',
   'upload.titleField': 'Title',
+  'upload.autoStart': 'Title optional (otherwise the file name). The upload starts as soon as you pick the file or folder.',
+  'local.autoStart': 'Title optional (otherwise the file name). The file is added to the room as soon as you pick it.',
+  'p2p.autoStart': 'Title optional (otherwise the file name). Sharing starts as soon as you pick the file or folder.',
   'upload.file': 'Audio or video file',
   'upload.send': 'Upload',
   'upload.sending': 'Uploading…',

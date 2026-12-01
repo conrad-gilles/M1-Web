@@ -21,6 +21,7 @@
         <h2>{{ t('upload.title') }}</h2>
 
         <label>{{ t('upload.titleField') }}<input [formControl]="title" /></label>
+        <p class="hint">{{ t('upload.autoStart') }}</p>
         <label>
           {{ t('upload.file') }}
           <input
@@ -36,13 +37,9 @@
         @if (fileError()) {
           <p id="file-error" class="message error" role="alert">{{ fileError() }}</p>
         }
-        @if (fileWarning() && !busy()) {
+        @if (fileWarning()) {
           <p class="message warning" role="status">{{ fileWarning() }}</p>
         }
-
-        <button type="button" class="send" (click)="upload()" [disabled]="!file || busy()">
-          {{ converting() ? t('upload.converting') : uploading() ? t('upload.sending') : t('upload.send') }}
-        </button>
 
         @if (busy()) {
           <p class="message loading" role="status">
@@ -90,9 +87,6 @@
           @if (plan.skipped.length > 0) {
             <p class="message warning" role="status">{{ t('upload.folderSkipped', { files: plan.skipped.join(', ') }) }}</p>
           }
-          <button type="button" (click)="uploadFolder()" [disabled]="busy() || plan.files.length === 0">
-            {{ t('upload.sendFolder') }}
-          </button>
         }
         @if (folderProgress(); as progress) {
           <p class="message loading" role="status">

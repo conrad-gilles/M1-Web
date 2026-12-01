@@ -30,7 +30,6 @@ async function declareLocal(page, file, title) {
   await card.getByRole("textbox", { name: "Titre" }).fill(title);
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(file);
   await expect(card.getByText(/Durée : 0:08 \(vidéo\)/)).toBeVisible();
-  await card.getByRole("button", { name: "Ajouter au salon" }).click();
   await expect(card.getByText("chacun lira sa propre copie")).toBeVisible();
 }
 

@@ -26,7 +26,6 @@ async function roomWithVideo(page, browser) {
   const card = uploadCard(page);
   await card.getByRole("textbox", { name: "Titre" }).fill("Clip");
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(CLIP);
-  await card.getByRole("button", { name: "Envoyer" }).click();
   await expect(sam.locator(".media-card", { hasText: "Clip" })).toBeVisible();
   await sam.locator(".media-card", { hasText: "Clip" }).locator(".media-actions button", { hasText: "▶" }).click();
   await Promise.all([waitForPlayer(page), waitForPlayer(sam)]);

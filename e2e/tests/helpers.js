@@ -66,7 +66,6 @@ export async function uploadSong(page, title = "Song 1") {
   const card = uploadCard(page);
   await card.getByRole("textbox", { name: "Titre" }).fill(title);
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(SONG);
-  await card.getByRole("button", { name: "Envoyer" }).click();
   await expect(page.locator(".media-card", { hasText: title })).toBeVisible();
 }
 

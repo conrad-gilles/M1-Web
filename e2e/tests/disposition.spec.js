@@ -43,7 +43,6 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await createRoom(page, "Alex");
     await uploadCard(page).locator('input[type="file"]:not([webkitdirectory])').setInputFiles(CLIP);
-    await uploadCard(page).getByRole("button", { name: "Envoyer" }).click();
     await page.locator(".media-card", { hasText: "clip" }).locator(".media-actions button", { hasText: "▶" }).click();
     await page.waitForFunction(() => (document.querySelector("app-sync-player video")?.readyState ?? 0) >= 1);
     await page.evaluate(() => window.scrollTo(0, 0));

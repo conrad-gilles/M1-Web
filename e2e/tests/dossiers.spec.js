@@ -79,7 +79,6 @@ test("envoyer un dossier entier, puis télécharger un de ses fichiers sous son 
 
   await folderInput(card).setInputFiles(alexFolder);
   await expect(card.getByText(/Dossier « Ma série » : 2 fichier\(s\)/)).toContainText("stockage gratuit partagé");
-  await card.getByRole("button", { name: "Envoyer le dossier" }).click();
   await expect(card.getByText("Dossier « Ma série » : 2 fichier(s) ajouté(s) au salon.")).toBeVisible();
 
   const ep01 = page.locator(".media-card", { hasText: "ep01.mp4" });

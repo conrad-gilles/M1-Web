@@ -3,6 +3,7 @@
   <p class="hint">{{ t('local.hint') }}</p>
 
   <label>{{ t('upload.titleField') }}<input [formControl]="title" /></label>
+  <p class="hint">{{ t('local.autoStart') }}</p>
   <label>
     {{ t('local.file') }}
     <input
@@ -28,9 +29,9 @@
     </p>
   }
 
-  <button type="button" (click)="declare()" [disabled]="!info() || sending()">
-    {{ sending() ? t('local.adding') : t('local.add') }}
-  </button>
+  @if (sending()) {
+    <p class="message loading" role="status">{{ t('local.adding') }}</p>
+  }
 
   @if (error()) {
     <p class="message error" role="alert">{{ server(error()) }}</p>

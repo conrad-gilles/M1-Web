@@ -144,6 +144,8 @@ export class LocalMediaComponent {
     try {
       this.info.set(await this.localFiles.probe(selected));
       console.debug('[LocalMedia] Durée lue', selected.name, this.info());
+      // Choisir le fichier suffit : il est ajouté au salon aussitôt sa durée lue.
+      this.declare();
     } catch (error) {
       console.warn('[LocalMedia] Fichier illisible', error);
       this.file.set(null);

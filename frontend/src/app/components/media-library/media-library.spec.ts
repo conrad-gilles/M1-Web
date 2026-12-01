@@ -296,7 +296,6 @@ describe('MediaLibraryComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('progress')?.getAttribute('value')).toBe('25');
       expect(root.querySelector<HTMLInputElement>('input[type="file"]')?.disabled).toBe(true);
-      expect(root.querySelector<HTMLButtonElement>('button.send')?.disabled).toBe(true);
 
       component.upload(); // ignoré : une seconde requête ferait échouer http.verify()
       request.flush(track('new', 'Mon titre'));
@@ -467,6 +466,22 @@ describe('MediaLibraryComponent', () => {
       expect(component.uploadState()).toEqual({ status: 'idle' });
     });
 
+    it('choisir le fichier suffit : l’envoi part aussitôt, avec le titre déjà saisi', () => {
+      create();
+      component.title.setValue('Mon titre');
+      expect((fixture.nativeElement as HTMLElement).querySelector('button.send')).toBeNull(); // plus de bouton « Envoyer »
+      const file = audioFile();
+
+      component.choose({ target: { files: [file], value: 'song.mp3' } } as unknown as Event);
+
+      const request = postRequest();
+      const body = request.request.body as FormData;
+      expect(body.get('file')).toBe(file);
+      expect(body.get('title')).toBe('Mon titre');
+      request.flush(track('new', 'Mon titre'));
+      expectList(1).flush(page([track('new', 'Mon titre')]));
+    });
+
     it('rejette un fichier invalide avant tout appel HTTP', () => {
       create();
       const input = { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })], value: 'notes.txt' };
@@ -506,6 +521,12 @@ describe('MediaLibraryComponent', () => {
   });
 
   describe('filtre et validation', () => {
+    /** Choisit un fichier sans lancer l'envoi qui suit (testé dans « upload »). */
+    const pick = (event: Event) => {
+      vi.spyOn(component, 'upload').mockImplementation(() => undefined);
+      component.choose(event);
+    };
+
     it('filtre la page affichée par titre, sans requête', () => {
       create(page([track('a', 'Blues du soir'), track('b', 'Jazz manouche')]));
 
@@ -526,7 +547,7 @@ describe('MediaLibraryComponent', () => {
       const big = new File(['x'], 'long.mp4', { type: 'video/mp4' });
       Object.defineProperty(big, 'size', { value: 300 * 1024 * 1024 });
 
-      component.choose({ target: { files: [big], value: 'long.mp4' } } as unknown as Event);
+      pick({ target: { files: [big], value: 'long.mp4' } } as unknown as Event);
 
       expect(component.fileError()).toBe('');
       expect(component.fileWarning()).toBe('');
@@ -538,7 +559,7 @@ describe('MediaLibraryComponent', () => {
       const huge = new File(['x'], 'film.mp4', { type: 'video/mp4' });
       Object.defineProperty(huge, 'size', { value: 1.5 * 1024 ** 3 });
 
-      component.choose({ target: { files: [huge], value: 'film.mp4' } } as unknown as Event);
+      pick({ target: { files: [huge], value: 'film.mp4' } } as unknown as Event);
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
@@ -546,7 +567,7 @@ describe('MediaLibraryComponent', () => {
       expect(root.querySelector('.message.warning')?.textContent).toContain(
         'Fichier de 1.5 Go : le stockage gratuit ne permet que 1 Go de lecture par jour',
       );
-      expect(root.querySelector<HTMLButtonElement>('button.send')?.disabled).toBe(false);
+      expect(component.upload).toHaveBeenCalled(); // l'envoi part quand même
     });
 
     it('le serveur plein (507) affiche son message clair', () => {
@@ -572,7 +593,7 @@ describe('MediaLibraryComponent', () => {
       create();
       const input = { files: [new File(['x'], 'piste.m4a', { type: '' })], value: 'piste.m4a' };
 
-      component.choose({ target: input } as unknown as Event);
+      pick({ target: input } as unknown as Event);
 
       expect(component.fileError()).toBe('');
       expect(component.file?.name).toBe('piste.m4a');
@@ -582,7 +603,7 @@ describe('MediaLibraryComponent', () => {
       create();
       const input = { files: [new File(['x'], 'clip.mp4', { type: 'video/mp4' })], value: 'clip.mp4' };
 
-      component.choose({ target: input } as unknown as Event);
+      pick({ target: input } as unknown as Event);
 
       expect(component.fileError()).toBe('');
       expect(component.file?.name).toBe('clip.mp4');
@@ -593,7 +614,7 @@ describe('MediaLibraryComponent', () => {
       const avi = new File(['x'], 'film.avi', { type: 'video/x-msvideo' });
       Object.defineProperty(avi, 'size', { value: 80 * 1024 * 1024 });
 
-      component.choose({ target: { files: [avi], value: 'film.avi' } } as unknown as Event);
+      pick({ target: { files: [avi], value: 'film.avi' } } as unknown as Event);
 
       expect(component.fileError()).toBe('');
       expect(component.file?.name).toBe('film.avi');
@@ -604,7 +625,7 @@ describe('MediaLibraryComponent', () => {
       const mov = new File(['x'], 'film.mov', { type: 'video/quicktime' });
       Object.defineProperty(mov, 'size', { value: 250 * 1024 * 1024 });
 
-      component.choose({ target: { files: [mov], value: 'film.mov' } } as unknown as Event);
+      pick({ target: { files: [mov], value: 'film.mov' } } as unknown as Event);
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
@@ -613,12 +634,12 @@ describe('MediaLibraryComponent', () => {
       expect(root.querySelector('.message.warning')?.textContent).toContain(
         "Conversion d'un gros fichier (250.0 Mo, 200 Mo recommandés au plus)",
       );
-      // L'envoi reste possible.
-      expect(root.querySelector<HTMLButtonElement>('button.send')?.disabled).toBe(false);
+      // L'envoi part quand même.
+      expect(component.upload).toHaveBeenCalled();
 
       // Un autre choix efface l'avertissement.
       const small = new File(['x'], 'clip.mkv', { type: 'video/x-matroska' });
-      component.choose({ target: { files: [small], value: 'clip.mkv' } } as unknown as Event);
+      pick({ target: { files: [small], value: 'clip.mkv' } } as unknown as Event);
       fixture.detectChanges();
       expect(component.fileWarning()).toBe('');
       expect(root.querySelector('.message.warning')).toBeNull();
@@ -629,7 +650,7 @@ describe('MediaLibraryComponent', () => {
       const mp4 = new File(['x'], 'clip.mp4', { type: 'video/mp4' });
       Object.defineProperty(mp4, 'size', { value: 20 * 1024 * 1024 });
 
-      component.choose({ target: { files: [mp4], value: 'clip.mp4' } } as unknown as Event);
+      pick({ target: { files: [mp4], value: 'clip.mp4' } } as unknown as Event);
 
       expect(component.fileWarning()).toBe('');
     });
@@ -638,7 +659,7 @@ describe('MediaLibraryComponent', () => {
       create();
       const input = { files: [new File(['x'], 'film.wmv', { type: 'video/x-ms-wmv' })], value: 'film.wmv' };
 
-      component.choose({ target: input } as unknown as Event);
+      pick({ target: input } as unknown as Event);
 
       expect(component.file).toBeUndefined();
       expect(component.fileError()).toContain('Format non supporté');
@@ -690,15 +711,17 @@ describe('MediaLibraryComponent', () => {
         Object.defineProperty(file, 'size', { value: size });
         return file;
       };
+      /** Choisit le dossier : l'envoi part aussitôt ; renvoie sa fin. */
       const chooseFolder = (files: File[]) => {
-        component.chooseUploadFolder({ target: { files } } as unknown as Event);
+        const done = component.chooseUploadFolder({ target: { files } } as unknown as Event);
         fixture.detectChanges();
+        return done;
       };
       const postRequest = () => http.expectOne((req) => req.method === 'POST' && req.url === '/api/media');
 
-      it('avant l’envoi : avertissement sur le stockage gratuit partagé, fichiers ignorés listés', () => {
+      it('pendant l’envoi : avertissement sur le stockage gratuit partagé, fichiers ignorés listés', async () => {
         create();
-        chooseFolder([
+        const pending = chooseFolder([
           inFolder('Musique/a.mp3', 'audio/mpeg', 3 * 1024 * 1024),
           inFolder('Musique/b.mp3', 'audio/mpeg', 2 * 1024 * 1024),
           inFolder('Musique/notes.wma', 'audio/x-ms-wma'),
@@ -708,13 +731,15 @@ describe('MediaLibraryComponent', () => {
         expect(text).toContain('Dossier « Musique » : 2 fichier(s), 5.0 Mo.');
         expect(text).toContain('stockage gratuit partagé par tous les salons (10 Go)');
         expect(text).toContain('Ignorés (format non accepté) : notes.wma');
+        for (const name of ['a.mp3', 'b.mp3']) (await vi.waitFor(() => postRequest())).flush(track(name));
+        await pending;
+        expectList(1).flush(page([track('b.mp3'), track('a.mp3')]));
       });
 
       it('envoie les fichiers un par un avec le nom du dossier, puis recharge la liste', async () => {
         create();
-        chooseFolder([inFolder('Musique/a.mp3', 'audio/mpeg'), inFolder('Musique/b.mp3', 'audio/mpeg')]);
-
-        const pending = component.uploadFolder();
+        // Choisir le dossier suffit : pas de bouton « Envoyer le dossier ».
+        const pending = chooseFolder([inFolder('Musique/a.mp3', 'audio/mpeg'), inFolder('Musique/b.mp3', 'audio/mpeg')]);
         for (const name of ['a.mp3', 'b.mp3']) {
           const request = await vi.waitFor(() => postRequest());
           const body = request.request.body as FormData;
@@ -735,13 +760,11 @@ describe('MediaLibraryComponent', () => {
 
       it('stockage plein (507) : l’envoi s’arrête et explique pourquoi', async () => {
         create();
-        chooseFolder([
+        const pending = chooseFolder([
           inFolder('Musique/a.mp3', 'audio/mpeg'),
           inFolder('Musique/b.mp3', 'audio/mpeg'),
           inFolder('Musique/c.mp3', 'audio/mpeg'),
         ]);
-
-        const pending = component.uploadFolder();
         (await vi.waitFor(() => postRequest())).flush(track('a.mp3'));
         (await vi.waitFor(() => postRequest())).flush(
           { message: 'Espace de stockage gratuit épuisé : supprimez des médias du salon ou réessayez plus tard.' },

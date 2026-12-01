@@ -93,7 +93,9 @@ la moitié de la largeur de l'écran sur ordinateur, sans
 dépasser la hauteur de la fenêtre ; une vidéo d'autres proportions y tient en
 entier, réduite. En plein écran, elle occupe tout l'écran. Les trois façons d'ajouter un média
 sont des onglets : **Envoyer** (upload), **Fichier local** et **En direct
-(P2P)**. Sur téléphone et tablette, les zones s'empilent.
+(P2P)**. Dans chacun, choisir le fichier ou le dossier suffit : l'envoi,
+l'ajout ou le partage commence aussitôt (titre facultatif, à remplir avant ;
+sinon, le nom du fichier). Sur téléphone et tablette, les zones s'empilent.
 
 Quand un participant met en mémoire tampon, le salon l'attend (45 s au plus)
 et ne repart qu'avec quelques secondes d'avance chargées (8 s, davantage si

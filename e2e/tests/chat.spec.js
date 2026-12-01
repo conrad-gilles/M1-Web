@@ -44,7 +44,6 @@ test("en plein écran : la discussion est à côté de la vidéo, on peut y écr
   await joinRoom(sam, code, "Sam");
   const card = uploadCard(page);
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(path.resolve(import.meta.dirname, "../fixtures/clip.mp4"));
-  await card.getByRole("button", { name: "Envoyer" }).click();
   await page.locator(".media-actions button", { hasText: "▶" }).first().click();
   await page.waitForFunction(() => (document.querySelector("app-sync-player video")?.readyState ?? 0) >= 1);
 

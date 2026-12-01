@@ -152,6 +152,8 @@ export class MediaLibraryComponent {
     this.fileError.set('');
     this.fileWarning.set(this.warnAbout(selected));
     console.debug('[MediaLibrary] Fichier sélectionné', this.file.name);
+    // Choisir le fichier suffit : l'envoi (et la conversion éventuelle) commence aussitôt.
+    this.upload();
   }
 
   /**
@@ -322,7 +324,7 @@ export class MediaLibraryComponent {
   readonly folderError = signal('');
   private readonly folderInput = viewChild<ElementRef<HTMLInputElement>>('folderInput');
 
-  chooseUploadFolder(event: Event): void {
+  async chooseUploadFolder(event: Event): Promise<void> {
     const chosen = readFolder(Array.from((event.target as HTMLInputElement).files ?? []));
     this.folderMessage.set('');
     this.folderError.set('');
@@ -338,6 +340,8 @@ export class MediaLibraryComponent {
       size: files.reduce((total, file) => total + file.size, 0),
       skipped,
     });
+    // Choisir le dossier suffit : ses fichiers partent aussitôt, un par un.
+    if (files.length > 0) await this.uploadFolder();
   }
 
   /**

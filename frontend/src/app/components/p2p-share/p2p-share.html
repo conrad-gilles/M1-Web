@@ -4,6 +4,7 @@
   <p class="hint note" role="note">{{ t('p2p.warning') }}</p>
 
   <label>{{ t('upload.titleField') }}<input [formControl]="title" /></label>
+  <p class="hint">{{ t('p2p.autoStart') }}</p>
   <label>
     {{ t('p2p.file') }}
     <input
@@ -29,9 +30,9 @@
     </p>
   }
 
-  <button type="button" (click)="share()" [disabled]="!info() || sending()">
-    {{ sending() ? t('p2p.adding') : t('p2p.add') }}
-  </button>
+  @if (sending()) {
+    <p class="message loading" role="status">{{ t('p2p.adding') }}</p>
+  }
 
   @if (error()) {
     <p class="message error" role="alert">{{ server(error()) }}</p>
