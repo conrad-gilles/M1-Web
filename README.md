@@ -3,7 +3,8 @@
 Une « watch party » : un participant ajoute un fichier audio ou vidéo,
 partage le **code du salon**, et tout le monde lit le même média au même
 instant. Lecture, pause et déplacement sont synchronisés, sans compte :
-un nom d'affichage suffit.
+un nom d'affichage suffit. Un compte facultatif ajoute une bibliothèque perso
+et un profil (voir « Comptes » plus bas).
 
 Projet du cours Technologies Web (M1 Informatique), construit à partir de
 l'application des TP. Les TP eux-mêmes restent sur la branche `main`.
@@ -125,6 +126,48 @@ redémarrage). 500 caractères au plus par message, 5 messages en 5 s au plus.
 et on y écrit sans quitter le plein écran. Le bouton « Discussion » des
 contrôles la masque ; les messages des autres apparaissent alors quelques
 secondes en haut à droite de la vidéo, puis s'effacent.
+
+### Comptes (facultatifs)
+
+Sans compte, tout marche comme avant : on crée et rejoint un salon avec un
+code et un nom. Un compte se crée avec un **pseudo et un mot de passe**,
+depuis « Se connecter » dans l'en-tête (pages `/connexion` et `/inscription`).
+
+- **Pseudo :** 3 à 20 caractères (lettres sans accent, chiffres, `_`, `-`),
+  sans tenir compte des majuscules. **Mot de passe :** 8 caractères au moins.
+- **Il n'y a pas d'email :** un mot de passe oublié ne peut pas être récupéré.
+- **Connecté**, l'en-tête montre un avatar (l'initiale sur un rond de
+  couleur), le nom et « Se déconnecter ». Sur téléphone, les deux
+  deviennent des icônes 👤 et 🚪.
+- **La session est un cookie protégé**, illisible par le JavaScript de la
+  page, valable 30 jours. Elle est distincte de la session du salon : se
+  connecter ou se déconnecter ne fait pas quitter un salon.
+- Après « Se connecter » depuis un salon, on revient dans ce salon.
+- **Dans un salon :** connecté, le nom de son profil est proposé à l'entrée
+  (il reste modifiable), et un **✓** à côté de son nom montre aux autres
+  qu'on est entré avec un compte. Les invités n'ont pas de ✓.
+- **« Mon compte »** (`/profil`, en cliquant sur son avatar) : changer son
+  nom affiché et la couleur de son avatar, changer son mot de passe (ce qui
+  déconnecte ses autres navigateurs) ou supprimer son compte (définitif).
+  Ces deux dernières actions demandent le mot de passe actuel. Le pseudo,
+  lui, ne change pas.
+
+**Ma bibliothèque** (`/bibliotheque`, lien dans l'en-tête et sur « Mon
+compte ») garde vos médias d'un salon à l'autre :
+
+- **Fichiers envoyés** (2 Go par compte, l'espace utilisé est affiché) ou
+  **fichiers locaux**, dont seuls le nom, la taille et la durée sont gardés.
+  Le navigateur ne donne jamais l'emplacement exact d'un fichier : pour lire
+  un fichier local, on le choisit de nouveau dans le salon.
+- **Dans un salon**, l'onglet « Ma bibliothèque » ajoute un élément en un
+  clic, **sans renvoyer le fichier**. Dans l'onglet « Envoyer », la case
+  « Garder aussi dans ma bibliothèque » garde le fichier envoyé.
+- **Fermer un salon ne supprime pas** les fichiers de votre bibliothèque.
+  Supprimer un élément de la bibliothèque le retire aussi des salons où vous
+  l'aviez ajouté.
+
+Détails de sécurité (limites d'essais, réponses, cookie) : voir
+[API_CONTRACT.md](Documentation/API_CONTRACT.md), section « Comptes ».
 
 ### Mode clair / sombre
 

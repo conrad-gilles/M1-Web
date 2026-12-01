@@ -1,0 +1,51 @@
+<h2>{{ t('mylib.tab') }}</h2>
+
+<label>
+  {{ t('mylib.search') }}
+  <input type="search" [formControl]="search" [placeholder]="t('mylib.searchPlaceholder')" />
+</label>
+
+@if (error()) {
+  <p class="message error" role="alert">{{ server(error()) }}</p>
+}
+@if (message(); as result) {
+  <p class="message" [class.ok]="result.kind === 'ok'" [class.error]="result.kind === 'error'" role="status">
+    {{ server(result.text) }}
+  </p>
+}
+
+<ul class="items" [attr.aria-busy]="loading()">
+  @for (item of items(); track item.id) {
+    <li>
+      <div class="details">
+        <b>{{ item.title }}</b>
+        <small>
+          {{ item.source === 'upload' ? t('mylib.sourceUpload') : t('mylib.sourceLocal') }}
+          · {{ item.source === 'upload' ? size(item.size) : duration(item.duration ?? 0) }}
+        </small>
+      </div>
+      <button
+        type="button"
+        (click)="add(item)"
+        [disabled]="addingId() !== null"
+        [attr.aria-label]="t('mylib.addLabel', { title: item.title })"
+      >
+        {{ addingId() === item.id ? t('mylib.adding') : t('mylib.addToRoom') }}
+      </button>
+    </li>
+  } @empty {
+    @if (!loading()) {
+      <li class="empty">{{ query() ? t('mylib.noResult', { query: query() }) : t('mylib.empty') }}</li>
+    }
+  }
+</ul>
+
+@if (pages() > 1) {
+  <nav class="pager" [attr.aria-label]="t('library.pager')">
+    <button type="button" (click)="go(page() - 1)" [disabled]="page() <= 1">{{ t('library.previous') }}</button>
+    <span>{{ t('library.page', { page: page(), pages: pages() }) }}</span>
+    <button type="button" (click)="go(page() + 1)" [disabled]="page() >= pages()">{{ t('library.next') }}</button>
+  </nav>
+}
+
+<a routerLink="/bibliotheque">{{ t('mylib.manage') }}</a>

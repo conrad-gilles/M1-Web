@@ -27,6 +27,15 @@
   --badge-bg: #1e2a5c;
   --badge-fg: #ffffff;
   --danger: #b3261e;
+  /* Avatars : initiale blanche sur un rond de couleur, contraste d'au moins
+     4,5:1 dans les deux thèmes. */
+  --avatar-fg: #ffffff;
+  --avatar-teal: #1d755e;
+  --avatar-blue: #2557c7;
+  --avatar-purple: #6d3fc0;
+  --avatar-pink: #b8285f;
+  --avatar-orange: #b4470f;
+  --avatar-green: #2b7a3d;
   /* Lecteur vidéo : toujours sombre, dans les deux thèmes (cadre de l'image,
      contrôles et messages par-dessus la vidéo en plein écran). */
   --video-bg: #000000;
@@ -59,6 +68,15 @@
   --badge-bg: #c7d0ff;
   --badge-fg: #141a33;
   --danger: #ff8a80;
+  /* Avatars : initiale blanche sur un rond de couleur, contraste d'au moins
+     4,5:1 dans les deux thèmes. */
+  --avatar-fg: #ffffff;
+  --avatar-teal: #1d755e;
+  --avatar-blue: #2557c7;
+  --avatar-purple: #6d3fc0;
+  --avatar-pink: #b8285f;
+  --avatar-orange: #b4470f;
+  --avatar-green: #2b7a3d;
   /* Lecteur vidéo : toujours sombre, dans les deux thèmes (cadre de l'image,
      contrôles et messages par-dessus la vidéo en plein écran). */
   --video-bg: #000000;

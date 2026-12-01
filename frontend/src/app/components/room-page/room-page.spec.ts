@@ -304,6 +304,22 @@ describe('RoomPageComponent', () => {
       expect(names[1]).toBe('Lou');
     });
 
+    it('badge ✓ pour les participants entrés avec un compte, avec un libellé lisible', () => {
+      create();
+      goOnline([
+        { id: 'p1', name: 'Alex', account: false },
+        { id: 'p3', name: 'Lou', account: true },
+      ]);
+
+      const items = Array.from(element().querySelectorAll('.participants li'));
+      expect(items[0].querySelector('.account-mark')).toBeNull();
+      const mark = items[1].querySelector('.account-mark')!;
+      expect(mark.textContent).toBe('✓');
+      expect(mark.getAttribute('role')).toBe('img');
+      expect(mark.getAttribute('aria-label')).toBe('a un compte');
+      expect(mark.getAttribute('title')).toBe('a un compte');
+    });
+
     it('choisir un média le charge pour tout le salon, sans toucher au lecteur local', () => {
       create();
       goOnline();

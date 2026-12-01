@@ -132,6 +132,12 @@
   background: rgba(255, 255, 255, 0.14);
 }
 
+/* ✓ : entré avec un compte (le nom, lui, reste libre). */
+.account-mark {
+  margin-left: 0.2rem;
+  font-weight: 700;
+}
+
 .badge {
   margin-left: 0.3rem;
   padding: 0.05rem 0.45rem;

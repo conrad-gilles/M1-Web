@@ -15,6 +15,25 @@
         <a class="room-link" [routerLink]="['/rooms', current.code]">{{ t('app.room', { code: current.code }) }}</a>
       }
     }
+    @if (auth.user(); as user) {
+      <!-- Sur téléphone, la bibliothèque s'ouvre depuis « Mon compte » (place comptée). -->
+      <a class="library-link" routerLink="/bibliotheque">{{ t('app.library') }}</a>
+      <span class="account">
+        <!-- Avatar et nom : lien vers « Mon compte » (sur téléphone, l'avatar seul). -->
+        <a class="account-link" routerLink="/profil" [attr.aria-label]="t('app.account', { name: user.displayName })">
+          <app-avatar [name]="user.displayName" [color]="user.avatarColor" />
+          <span class="account-name">{{ user.displayName }}</span>
+        </a>
+        <button type="button" class="logout" (click)="logout()">
+          <span class="icon" aria-hidden="true">🚪</span><span class="label">{{ t('app.logout') }}</span>
+        </button>
+      </span>
+    } @else if (auth.checked()) {
+      <!-- Affiché seulement une fois la session vérifiée : pas de clignotement au chargement. -->
+      <a class="login-link" routerLink="/connexion" [queryParams]="returnTo()">
+        <span class="icon" aria-hidden="true">👤</span><span class="label">{{ t('app.login') }}</span>
+      </a>
+    }
     <span class="language" role="group" [attr.aria-label]="t('app.language')">
       <button type="button" [attr.aria-pressed]="language() === 'fr'" (click)="i18n.use('fr')" lang="fr">FR</button>
       <button type="button" [attr.aria-pressed]="language() === 'en'" (click)="i18n.use('en')" lang="en">EN</button>

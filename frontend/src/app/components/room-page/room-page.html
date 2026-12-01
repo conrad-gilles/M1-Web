@@ -24,6 +24,9 @@
       @for (participant of participants(); track participant.id) {
         <li>
           {{ participant.name }}
+          @if (participant.account) {
+            <span class="account-mark" role="img" [attr.aria-label]="t('room.hasAccount')" [attr.title]="t('room.hasAccount')">✓</span>
+          }
           @if (participant.id === session()?.participant?.id) {
             <span class="badge">{{ t('room.you') }}</span>
           }

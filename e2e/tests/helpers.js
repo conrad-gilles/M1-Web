@@ -109,3 +109,27 @@ export async function seekTo(page, seconds) {
     el.dispatchEvent(new CustomEvent("mediaseekrequest", { bubbles: true, composed: true, detail: value }));
   }, seconds);
 }
+
+/* --- Comptes (facultatifs) -------------------------------------------- */
+
+export const PASSWORD = "mot-de-passe-solide";
+let accounts = 0;
+/** Pseudo unique pour la série de tests (20 caractères au plus). */
+export const uniqueUsername = (base) => `${base}${Date.now().toString(36).slice(-5)}${(accounts += 1)}`;
+
+/** Remplit et envoie le formulaire d'inscription, sans attendre le résultat. */
+export async function register(page, username, password = PASSWORD) {
+  await page.goto("/inscription");
+  await page.getByLabel("Pseudo").fill(username);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(password);
+  await page.getByLabel("Confirmer le mot de passe").fill(password);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+}
+
+/** Remplit et envoie le formulaire de connexion, sans attendre le résultat. */
+export async function login(page, username, password = PASSWORD) {
+  await page.goto("/connexion");
+  await page.getByLabel("Pseudo").fill(username);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+}

@@ -1,9 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { I18nService } from '../../shared/i18n/i18n.service';
 import { RoomAccess } from '../../shared/models/room-access.model';
+import { AuthService } from '../../shared/services/auth.service';
 import { RoomService } from '../../shared/services/room.service';
 import { RoomSessionService } from '../../shared/services/room-session.service';
 
@@ -61,6 +62,21 @@ export class HomePageComponent {
       validators: this.nameValidators,
     }),
   });
+
+  constructor() {
+    // Connecté : le nom du profil est proposé dans les deux formulaires (il
+    // reste modifiable : un nom saisi par l'utilisateur n'est pas remplacé).
+    const user = inject(AuthService).user;
+    effect(() => {
+      const current = user();
+      if (!current) return;
+      untracked(() => {
+        for (const control of [this.createForm.controls.name, this.joinForm.controls.name]) {
+          if (!control.dirty) control.setValue(current.displayName);
+        }
+      });
+    });
+  }
 
   create(): void {
     if (this.createForm.invalid || this.pending()) return;

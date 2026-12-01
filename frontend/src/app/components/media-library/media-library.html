@@ -3,7 +3,7 @@
        [hidden] garde les onglets en vie : un envoi en cours continue. -->
   <article class="card add-panel">
     <div class="tabs" role="tablist" [attr.aria-label]="t('library.addTabs')">
-      @for (item of tabs; track item.id) {
+      @for (item of visibleTabs(); track item.id) {
         <button
           type="button"
           role="tab"
@@ -38,6 +38,15 @@
         }
         @if (fileWarning() && !busy()) {
           <p class="message warning" role="status">{{ fileWarning() }}</p>
+        }
+
+        @if (user()) {
+          <!-- Compte connecté : le fichier peut aussi rester dans sa bibliothèque. -->
+          <label class="keep">
+            <input type="checkbox" [formControl]="keep" aria-describedby="keep-help" />
+            {{ t('mylib.keep') }}
+          </label>
+          <small id="keep-help" class="keep-help">{{ t('mylib.keepHelp') }}</small>
         }
 
         <button type="button" class="send" (click)="upload()" [disabled]="!file || busy()">
@@ -116,6 +125,13 @@
     <div role="tabpanel" id="panel-p2p" aria-labelledby="tab-p2p" [hidden]="tab() !== 'p2p'">
       <app-p2p-share (shared)="onLocalDeclared()" />
     </div>
+
+    <!-- Bibliothèque perso (compte connecté) : ajout au salon sans renvoyer le fichier. -->
+    @if (user()) {
+      <div role="tabpanel" id="panel-library" aria-labelledby="tab-library" [hidden]="tab() !== 'library'">
+        <app-library-picker (added)="onLocalDeclared()" />
+      </div>
+    }
   </article>
 
   <article class="card list-panel">

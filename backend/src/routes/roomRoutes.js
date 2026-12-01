@@ -4,7 +4,8 @@ import { MAX_NAME_LENGTH, MAX_PARTICIPANTS, RATE_LIMITS } from "../config.js";
 import { roomEvents } from "../events.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
 import { roomAuth } from "../middleware/roomAuth.js";
-import { Room } from "../models/Room.js";
+import { optionalUser } from "../middleware/userAuth.js";
+import { Room, publicParticipant } from "../models/Room.js";
 import {
   deleteRoom,
   generateRoomCode,
@@ -29,18 +30,22 @@ function cleanName(value) {
   return name.length >= 1 && name.length <= MAX_NAME_LENGTH ? name : null;
 }
 
-function newParticipant(name) {
-  return { id: crypto.randomUUID(), name, joinedAt: new Date() };
+/**
+ * Nouveau participant. `user` vient du cookie de compte vérifié par
+ * optionalUser, jamais du corps de la requête : on ne peut pas se donner le
+ * badge « a un compte » sans être vraiment connecté.
+ */
+function newParticipant(name, user) {
+  return { id: crypto.randomUUID(), name, joinedAt: new Date(), userId: user?.id ?? null };
 }
-
-const publicParticipant = ({ id, name }) => ({ id, name });
 
 /** Une erreur E11000 de MongoDB signale un code de salon déjà pris. */
 const isDuplicateKey = (error) => error?.code === 11000;
 
 /**
- * Routes des salons. Il n'y a pas de comptes : l'hôte crée un salon et partage
- * son code ; les autres le rejoignent avec ce code et un nom d'affichage.
+ * Routes des salons. L'hôte crée un salon et partage son code ; les autres le
+ * rejoignent avec ce code et un nom d'affichage. Un compte est facultatif :
+ * s'il y en a un, le participant y est rattaché (badge ✓).
  */
 export function roomRoutes({ storage, limits = {} }) {
   const router = Router();
@@ -69,7 +74,7 @@ export function roomRoutes({ storage, limits = {} }) {
   }
 
   /** Crée un salon ; son créateur en devient l'hôte et le premier participant. */
-  router.post("/", async (req, res, next) => {
+  router.post("/", optionalUser, async (req, res, next) => {
     try {
       if (creations.isBlocked(req.ip)) {
         console.warn(`[rooms] Trop de salons créés depuis ${req.ip}`);
@@ -83,7 +88,7 @@ export function roomRoutes({ storage, limits = {} }) {
       }
 
       const hostToken = crypto.randomBytes(32).toString("hex");
-      const participant = newParticipant(name);
+      const participant = newParticipant(name, req.user);
 
       // Deux salons ne peuvent pas partager un code (index unique) : en cas de
       // collision, on tire simplement un autre code.
@@ -116,7 +121,7 @@ export function roomRoutes({ storage, limits = {} }) {
   });
 
   /** Rejoint un salon avec son code et un nom d'affichage. */
-  router.post("/:code/join", async (req, res, next) => {
+  router.post("/:code/join", optionalUser, async (req, res, next) => {
     try {
       if (failedJoins.isBlocked(req.ip)) {
         console.warn(`[rooms] Trop de codes erronés depuis ${req.ip}`);
@@ -154,7 +159,7 @@ export function roomRoutes({ storage, limits = {} }) {
       }
 
       // $push est atomique : deux entrées simultanées ne s'écrasent pas.
-      const participant = newParticipant(name);
+      const participant = newParticipant(name, req.user);
       const room = await Room.findOneAndUpdate(
         { _id: existing.id },
         { $push: { participants: participant }, $set: { lastActivityAt: new Date() } },

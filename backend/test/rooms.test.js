@@ -44,7 +44,7 @@ test("création : salon, participant, jeton de salon et jeton d'hôte", async ()
 
   assert.equal(r.status, 201);
   assert.match(body.room.code, /^[A-Z2-9]{6}$/);
-  assert.deepEqual(body.room.participants, [{ id: body.participant.id, name: "Alex" }]);
+  assert.deepEqual(body.room.participants, [{ id: body.participant.id, name: "Alex", account: false }]);
   assert.ok(new Date(body.room.expiresAt) > new Date());
   assert.match(body.hostToken, /^[0-9a-f]{64}$/);
 
