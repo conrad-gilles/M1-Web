@@ -1,0 +1,106 @@
+<section class="auth">
+  <article class="card">
+    <h1>{{ mode === 'register' ? t('auth.registerTitle') : t('auth.loginTitle') }}</h1>
+
+    @if (user(); as current) {
+      <p class="message info" role="status">{{ t('auth.alreadyIn', { name: current.displayName }) }}</p>
+      <a routerLink="/">{{ t('auth.backHome') }}</a>
+    } @else {
+      <p class="intro">{{ t('auth.intro') }}</p>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <!-- Le libellé ne contient que le nom du champ ; l'aide et l'erreur lui
+             sont reliées par aria-describedby (lues après le nom). -->
+        <div class="field">
+          <label for="auth-username">{{ t('auth.username') }}</label>
+          <input
+            id="auth-username"
+            formControlName="username"
+            maxlength="20"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            [attr.aria-invalid]="!!fieldError('username')"
+            [attr.aria-describedby]="describedBy('username')"
+          />
+          @if (mode === 'register') {
+            <small id="auth-username-help">{{ t('auth.usernameHelp') }}</small>
+          }
+          @if (fieldError('username'); as message) {
+            <span id="auth-username-error" class="field-error" role="alert">{{ message }}</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="auth-password">{{ t('auth.password') }}</label>
+          <input
+            id="auth-password"
+            formControlName="password"
+            [type]="showPassword() ? 'text' : 'password'"
+            [attr.autocomplete]="mode === 'register' ? 'new-password' : 'current-password'"
+            [attr.aria-invalid]="!!fieldError('password')"
+            [attr.aria-describedby]="describedBy('password')"
+          />
+          @if (mode === 'register') {
+            <small id="auth-password-help">{{ t('auth.passwordHelp') }}</small>
+          }
+          @if (fieldError('password'); as message) {
+            <span id="auth-password-error" class="field-error" role="alert">{{ message }}</span>
+          }
+        </div>
+
+        @if (mode === 'register') {
+          <div class="field">
+            <label for="auth-confirm">{{ t('auth.confirm') }}</label>
+            <input
+              id="auth-confirm"
+              formControlName="confirm"
+              [type]="showPassword() ? 'text' : 'password'"
+              autocomplete="new-password"
+              [attr.aria-invalid]="!!fieldError('confirm') || mismatch()"
+              [attr.aria-describedby]="describedBy('confirm')"
+            />
+            @if (fieldError('confirm'); as message) {
+              <span id="auth-confirm-error" class="field-error" role="alert">{{ message }}</span>
+            } @else if (mismatch()) {
+              <span id="auth-confirm-error" class="field-error" role="alert">{{ t('auth.mismatch') }}</span>
+            }
+          </div>
+        }
+
+        <label class="inline">
+          <input type="checkbox" [checked]="showPassword()" (change)="showPassword.set(!showPassword())" />
+          {{ t('auth.showPassword') }}
+        </label>
+
+        @if (mode === 'register') {
+          <p class="message warning">{{ t('auth.noRecovery') }}</p>
+        }
+
+        <button type="submit" [disabled]="pending()">
+          @if (mode === 'register') {
+            {{ pending() ? t('auth.registering') : t('auth.registerButton') }}
+          } @else {
+            {{ pending() ? t('auth.loggingIn') : t('auth.loginButton') }}
+          }
+        </button>
+      </form>
+
+      @if (error()) {
+        <p class="message error" role="alert">{{ server(error()) }}</p>
+      }
+
+      <p class="switch">
+        @if (mode === 'register') {
+          {{ t('auth.toLogin') }}
+          <a routerLink="/connexion" [queryParams]="returnQuery ? { retour: returnQuery } : {}">{{ t('auth.toLoginLink') }}</a>
+        } @else {
+          {{ t('auth.toRegister') }}
+          <a routerLink="/inscription" [queryParams]="returnQuery ? { retour: returnQuery } : {}">{{
+            t('auth.toRegisterLink')
+          }}</a>
+        }
+      </p>
+    }
+  </article>
+</section>

@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter, Router } from '@angular/router';
+import { User } from '../../shared/models/user.model';
 import { Component, TemplateRef, viewChild } from '@angular/core';
 import { HeaderSlotService } from '../../shared/layout/header-slot.service';
 import { RoomSessionService } from '../../shared/services/room-session.service';
@@ -14,15 +17,23 @@ class PageWithBarComponent {
 describe('AppComponent', () => {
   let fixture: ComponentFixture<AppComponent>;
 
+  /** Texte tel qu'un lecteur d'écran le lit : sans les icônes décoratives (aria-hidden). */
+  const spoken = (element: Element) => {
+    const copy = element.cloneNode(true) as Element;
+    copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+    return copy.textContent?.trim();
+  };
   const links = () =>
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a')).map((a) => ({
-      text: a.textContent?.trim(),
+      text: spoken(a),
       href: a.getAttribute('href'),
     }));
 
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
   });
 
   afterEach(() => localStorage.clear());
@@ -100,6 +111,111 @@ describe('AppComponent', () => {
     toggle.click();
     fixture.detectChanges();
     expect(document.documentElement.dataset['theme']).toBe(start);
+  });
+
+  describe('compte (facultatif) dans l’en-tête', () => {
+    const REESE: User = {
+      id: 'u1',
+      username: 'reese06',
+      displayName: 'éloïse',
+      avatarColor: 'purple',
+      createdAt: '2026-12-01T10:00:00.000Z',
+    };
+    let http: HttpTestingController;
+    const root = () => fixture.nativeElement as HTMLElement;
+    const start = () => {
+      fixture = TestBed.createComponent(AppComponent);
+      http = TestBed.inject(HttpTestingController);
+      fixture.detectChanges();
+    };
+    const answerSession = (user: User | null) => {
+      const request = http.expectOne({ method: 'GET', url: '/api/auth/me' });
+      if (user) request.flush({ user });
+      else request.flush({ message: 'Connexion requise' }, { status: 401, statusText: 'Unauthorized' });
+      fixture.detectChanges();
+    };
+
+    afterEach(() => http.verify());
+
+    it('vérifie la session au démarrage ; rien n’est affiché avant la réponse', () => {
+      start();
+
+      expect(root().querySelector('.login-link')).toBeNull();
+      expect(root().querySelector('.account')).toBeNull();
+      answerSession(null);
+    });
+
+    it('invité : lien « Se connecter » vers /connexion', () => {
+      start();
+      answerSession(null);
+
+      expect(links()).toContainEqual({ text: 'Se connecter', href: '/connexion' });
+      expect(root().querySelector('.account')).toBeNull();
+      // L'icône 👤 (téléphones) est décorative : le nom du lien reste le texte.
+      expect(root().querySelector('.login-link .icon')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('le lien « Se connecter » garde la page en cours pour y revenir', async () => {
+      start();
+      answerSession(null);
+      const router = TestBed.inject(Router);
+      router.resetConfig([{ path: 'rooms/:code', component: PageWithBarComponent }]);
+      expect(await router.navigateByUrl('/rooms/K7P2QX')).toBe(true);
+      fixture.detectChanges();
+
+      expect(root().querySelector('.login-link')?.getAttribute('href')).toBe('/connexion?retour=%2Frooms%2FK7P2QX');
+    });
+
+    it('connecté : avatar (initiale, couleur), nom affiché, bouton de déconnexion', () => {
+      start();
+      answerSession(REESE);
+
+      const account = root().querySelector('.account')!;
+      expect(account.getAttribute('aria-label')).toBe('Compte de éloïse');
+      const avatar = account.querySelector('.avatar')!;
+      expect(avatar.textContent?.trim()).toBe('É');
+      expect(avatar.getAttribute('data-color')).toBe('purple');
+      expect(avatar.getAttribute('aria-hidden')).toBe('true');
+      expect(account.querySelector('.account-name')?.textContent).toBe('éloïse');
+      expect(spoken(account.querySelector('.logout')!)).toBe('Se déconnecter');
+      expect(account.querySelector('.logout .icon')?.getAttribute('aria-hidden')).toBe('true');
+      expect(root().querySelector('.login-link')).toBeNull();
+    });
+
+    it('déconnexion : POST /api/auth/logout, puis le lien « Se connecter » revient', () => {
+      start();
+      answerSession(REESE);
+
+      root().querySelector<HTMLButtonElement>('.logout')!.click();
+      http.expectOne({ method: 'POST', url: '/api/auth/logout' }).flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+
+      expect(root().querySelector('.account')).toBeNull();
+      expect(links()).toContainEqual({ text: 'Se connecter', href: '/connexion' });
+    });
+
+    it('déconnexion ratée : le compte reste affiché, l’erreur est dans la console', () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      start();
+      answerSession(REESE);
+
+      root().querySelector<HTMLButtonElement>('.logout')!.click();
+      http.expectOne('/api/auth/logout').flush(null, { status: 500, statusText: 'Error' });
+      fixture.detectChanges();
+
+      expect(root().querySelector('.account')).not.toBeNull();
+      expect(error).toHaveBeenCalled();
+    });
+
+    it('en anglais : « Log in » et « Log out »', () => {
+      start();
+      answerSession(REESE);
+      Array.from(root().querySelectorAll<HTMLButtonElement>('.language button')).find((b) => b.textContent === 'EN')!.click();
+      fixture.detectChanges();
+
+      expect(spoken(root().querySelector('.logout')!)).toBe('Log out');
+      expect(root().querySelector('.account')?.getAttribute('aria-label')).toBe('éloïse’s account');
+    });
   });
 
   it('propose de revenir au salon en cours, et suit la session', () => {

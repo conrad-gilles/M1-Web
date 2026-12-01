@@ -45,6 +45,9 @@ export default defineConfig({
       // Les tests créent beaucoup de salons depuis la même adresse.
       ROOM_CREATIONS_PER_HOUR: "1000",
       FAILED_JOINS_PER_10_MIN: "1000",
+      // Comptes : les tests créent de nombreux comptes depuis la même adresse.
+      REGISTRATIONS_PER_HOUR: "1000",
+      FAILED_LOGINS_PER_15_MIN: "1000",
     },
   },
 });

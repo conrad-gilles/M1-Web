@@ -3,7 +3,8 @@
 Une « watch party » : un participant ajoute un fichier audio ou vidéo,
 partage le **code du salon**, et tout le monde lit le même média au même
 instant. Lecture, pause et déplacement sont synchronisés, sans compte :
-un nom d'affichage suffit.
+un nom d'affichage suffit. Un compte (facultatif) est en préparation sur la
+branche `comptes`.
 
 Projet du cours Technologies Web (M1 Informatique), construit à partir de
 l'application des TP. Les TP eux-mêmes restent sur la branche `main`.
@@ -125,6 +126,26 @@ redémarrage). 500 caractères au plus par message, 5 messages en 5 s au plus.
 et on y écrit sans quitter le plein écran. Le bouton « Discussion » des
 contrôles la masque ; les messages des autres apparaissent alors quelques
 secondes en haut à droite de la vidéo, puis s'effacent.
+
+### Comptes (facultatifs)
+
+Sans compte, tout marche comme avant : on crée et rejoint un salon avec un
+code et un nom. Un compte se crée avec un **pseudo et un mot de passe**,
+depuis « Se connecter » dans l'en-tête (pages `/connexion` et `/inscription`).
+
+- **Pseudo :** 3 à 20 caractères (lettres sans accent, chiffres, `_`, `-`),
+  sans tenir compte des majuscules. **Mot de passe :** 8 caractères au moins.
+- **Il n'y a pas d'email :** un mot de passe oublié ne peut pas être récupéré.
+- **Connecté**, l'en-tête montre un avatar (l'initiale sur un rond de
+  couleur), le nom et « Se déconnecter ». Sur téléphone, les deux
+  deviennent des icônes 👤 et 🚪.
+- **La session est un cookie protégé**, illisible par le JavaScript de la
+  page, valable 30 jours. Elle est distincte de la session du salon : se
+  connecter ou se déconnecter ne fait pas quitter un salon.
+- Après « Se connecter » depuis un salon, on revient dans ce salon.
+
+Détails de sécurité (limites d'essais, réponses, cookie) : voir
+[API_CONTRACT.md](Documentation/API_CONTRACT.md), section « Comptes ».
 
 ### Mode clair / sombre
 

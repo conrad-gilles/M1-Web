@@ -49,6 +49,18 @@ describe('roomClosedInterceptor', () => {
     expect(navigate).toHaveBeenCalledWith(['/'], { queryParams: { closed: 1 } });
   });
 
+  it('401 d’une route de compte (invité non connecté) : le salon reste ouvert', () => {
+    let status = 0;
+    for (const url of ['/api/auth/me', '/api/auth/login']) {
+      http.get(url).subscribe({ error: (error) => (status = error.status) });
+      controller.expectOne(url).flush({ message: 'Connexion requise' }, { status: 401, statusText: 'Unauthorized' });
+    }
+
+    expect(status).toBe(401); // l'erreur passe quand même à l'appelant
+    expect(session.session()?.code).toBe('K7P2QX');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('une autre erreur (404, 403, 500) ne ferme pas la session', () => {
     for (const status of [403, 404, 500]) {
       http.get(`/api/x${status}`).subscribe({ error: () => undefined });

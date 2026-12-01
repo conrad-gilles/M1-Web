@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { AuthPageComponent } from './components/auth-page/auth-page';
 import { HomePageComponent } from './components/home-page/home-page';
 import { RoomPageComponent } from './components/room-page/room-page';
 import { roomGuard } from './shared/guards/room.guard';
@@ -6,5 +7,8 @@ import { roomGuard } from './shared/guards/room.guard';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', component: HomePageComponent },
   { path: 'rooms/:code', component: RoomPageComponent, canActivate: [roomGuard] },
+  // Comptes facultatifs : un seul composant, deux modes.
+  { path: 'connexion', component: AuthPageComponent, data: { mode: 'login' } },
+  { path: 'inscription', component: AuthPageComponent, data: { mode: 'register' } },
   { path: '**', redirectTo: '' },
 ];

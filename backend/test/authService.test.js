@@ -4,6 +4,8 @@ import jwt from "jsonwebtoken";
 import { BCRYPT_ROUNDS, SECRET, SESSION_TTL_SECONDS } from "../src/config.js";
 import { User } from "../src/models/User.js";
 import {
+  INVALID_PASSWORD,
+  INVALID_USERNAME,
   checkPassword,
   cleanUsername,
   compareWithDecoy,
@@ -121,4 +123,27 @@ test("compte : couleur d'avatar limitée à la liste, nom affiché à 30 caract�
   assert.ok(new User({ ...base, avatarColor: "rouge-vif" }).validateSync()?.errors.avatarColor);
   assert.ok(new User({ ...base, displayName: "x".repeat(31) }).validateSync()?.errors.displayName);
   assert.equal(new User({ ...base, avatarColor: "purple" }).validateSync(), undefined);
+});
+
+test("chaque message d'erreur des comptes a sa traduction anglaise dans le frontend", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const read = (file) => readFile(new URL(file, import.meta.url), "utf8");
+  const backend = [
+    await read("../src/routes/authRoutes.js"),
+    await read("../src/middleware/userAuth.js"),
+    await read("../src/services/authService.js"),
+  ].join("\n");
+  const translations = await read("../../frontend/src/app/shared/i18n/translations.ts");
+  const english = translations.slice(translations.indexOf("SERVER_MESSAGES_EN"));
+
+  // Tous les messages renvoyés par { message: "…" } dans les routes de compte.
+  const sent = [...backend.matchAll(/message: "([^"]+)"/g)].map(([, text]) => text);
+  const constants = [INVALID_USERNAME, INVALID_PASSWORD];
+  const named = [...backend.matchAll(/const [A-Z_]+ = "([^"]+)";/g)].map(([, text]) => text);
+  const all = [...new Set([...sent, ...constants, ...named])];
+
+  assert.ok(all.length >= 9, `messages trouvés : ${all.length}`);
+  for (const text of all) {
+    assert.ok(english.includes(`'${text}'`) || english.includes(`"${text}"`), `traduction manquante : ${text}`);
+  }
 });
