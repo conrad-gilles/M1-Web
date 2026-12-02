@@ -704,7 +704,12 @@ Choices made while implementing, to review:
   room is at the end (`requestPlay` in `sync-player.ts`); and, seen on the walkthrough screenshots, the player title read
   « Lecture :titre » (Angular drops a whitespace-only text node between elements: now `&ngsp;`) and a player in
   error kept the whole room waiting for it, up to 45 s, beside the error message (now `releaseRoom`: it
-  tells the room « buffer:end » and stops holding it). Also covered by `e2e/containers/features.spec.js` (room full at 10, chat input rules and
+  tells the room « buffer:end » and stops holding it). The first run of the `containers` CI job failed although every test passed: the browser container ran
+  out of memory (`ENOMEM`, 5 GB and more in one Playwright process, with MongoDB's default cache taking
+  half of an 8 GB machine, and traces recording the media). Fixed by running the browser tests in five
+  batches (`E2E_GROUPS` in `docker/run-tests.mjs`), traces off, MongoDB cache 256 MB; it also exposed a
+  race in the API test helper `connected()` (it now waits for the whole initial burst). The run takes
+  about ten minutes and was reproduced green from a clean checkout with `CI=true`. Also covered by `e2e/containers/features.spec.js` (room full at 10, chat input rules and
   the 5-messages-per-5-seconds limit, J/L/M shortcuts and the seek bar, end of a media, library search
   and paging) and `limits-ui.spec.js` (the 429 messages in the page, on the strict app). `walkthrough.spec.js` drives five
   user journeys by hand and saves numbered screenshots per step (and every few seconds during playback and

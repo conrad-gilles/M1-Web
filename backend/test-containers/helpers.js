@@ -192,11 +192,17 @@ export function listen(base, token, { timeout = 10_000 } = {}) {
   return peer;
 }
 
-/** Ouvre une connexion et attend qu'elle soit prête, avec l'état initial du salon. */
+/**
+ * Ouvre une connexion et attend qu'elle soit prête, avec TOUT l'état initial du salon : le serveur envoie
+ * à la suite « room:state », « room:participants » puis « chat:history » (dans cet ordre, sur la même
+ * connexion). Attendre le dernier garantit que les trois sont arrivés : sans cela, un test qui vide
+ * ensuite le journal (`forget()`) retrouvait les deux derniers « fuités » sur une machine plus lente.
+ */
 export async function connected(base, token) {
   const peer = listen(base, token);
   await peer.ready;
   await peer.waitFor('room:state');
+  await peer.waitFor('chat:history');
   return peer;
 }
 

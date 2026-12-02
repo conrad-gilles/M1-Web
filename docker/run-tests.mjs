@@ -65,6 +65,16 @@ fs.mkdirSync(path.join(repo, 'e2e', 'test-results-containers'), { recursive: tru
 dc(['down', '--volumes', '--remove-orphans'], { allowFailure: true });
 dc(['up', '-d', '--wait', 'mongo', 'app', 'app-strict']);
 
+// Les tests de navigateur par lots (chaque lot = un processus Playwright, donc un navigateur neuf). Les
+// motifs sont des morceaux de chemin ; `limits-ui` doit rester dans un seul lot (ses essais se suivent).
+const E2E_GROUPS = [
+  ['pages', ['containers/accessibility', 'containers/chat-images', 'containers/features', 'containers/folders']],
+  ['conversion', ['containers/formats-convert']],
+  ['formats', ['containers/formats-local-p2p', 'containers/formats-reject', 'containers/formats-upload']],
+  ['parcours', ['containers/insecure-origin', 'containers/journeys', 'containers/limits-ui', 'containers/responsive', 'containers/walkthrough', 'containers/smoke-browsers']],
+  ['existants', ['e2e/tests/']],
+];
+
 let failed = false;
 const run = (service, extra = [], extraEnv = []) => {
   const status = dc(['run', '--rm', '-T', ...extraEnv.flatMap((entry) => ['-e', entry]), service, ...extra], {
@@ -96,7 +106,16 @@ try {
       dc(['restart', 'app-strict']);
       dc(['up', '-d', '--wait', 'app-strict']);
     }
-    run('e2e', ['npx', 'playwright', 'test', '-c', 'playwright.containers.config.js', ...passthrough]);
+    // Un seul processus Playwright pour 226 tests grossit jusqu'à manquer de mémoire (Chromium garde ce que
+    // les médias et ffmpeg.wasm ont alloué : 4 Go et plus vers la fin, « ENOMEM » dans le conteneur). La suite
+    // est donc lancée en plusieurs fois, chacune avec un navigateur neuf ; leurs captures et rapports sont
+    // rangés chacun dans son dossier (E2E_GROUP). Des arguments passés à la main (« -- -g MKV ») : un seul lancement.
+    const playwright = ['npx', 'playwright', 'test', '-c', 'playwright.containers.config.js'];
+    if (passthrough.length > 0) {
+      run('e2e', [...playwright, ...passthrough]);
+    } else {
+      for (const [name, files] of E2E_GROUPS) run('e2e', [...playwright, ...files], [`E2E_GROUP=${name}`]);
+    }
   }
 } finally {
   if (flag('keep')) {

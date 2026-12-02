@@ -22,7 +22,11 @@ x-app: &app
 services:
   mongo:
     image: mongo:7
-    tmpfs: [/data/db]
+    # Données en mémoire (éphémères), mais bornées : sans limite, MongoDB prend la moitié de la RAM
+    # pour son cache et, sur une machine de 8 Go, les navigateurs de la fin de la suite manquaient
+    # de mémoire (« ENOMEM », qui faisait échouer le job CI même quand tous les tests passaient).
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    tmpfs: ["/data/db:size=1g"]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 3s

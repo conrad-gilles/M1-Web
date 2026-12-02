@@ -16,13 +16,14 @@ if (!baseURL) throw new Error("E2E_BASE_URL manque : lancer `node docker/run-tes
 
 export default defineConfig({
   testDir: ".",
-  outputDir: "/results/artifacts",
+  // Un dossier par lot (E2E_GROUP, voir docker/run-tests.mjs) : chaque lancement vide son dossier de sortie.
+  outputDir: `/results/artifacts/${process.env.E2E_GROUP ?? "tout"}`,
   timeout: 180_000,
   expect: { timeout: 20_000 },
   // Une seule application et une seule base pour toute la suite.
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  reporter: [["list"], ["html", { outputFolder: "/results/report", open: "never" }]],
+  reporter: [["list"], ["html", { outputFolder: `/results/report/${process.env.E2E_GROUP ?? "tout"}`, open: "never" }]],
   use: {
     ...devices["Desktop Chrome"],
     // Les tests lisent des médias : aucun son ne doit sortir.
@@ -37,7 +38,9 @@ export default defineConfig({
     },
     locale: "fr-FR",
     baseURL,
-    trace: "retain-on-failure",
+    // Pas de trace : elle enregistre le contenu des médias (jusqu'à 35 Mo par test) en mémoire. Les captures
+    // d'écran des échecs suffisent, et les parcours en captures (walkthrough.spec.js) montrent l'application.
+    trace: "off",
     screenshot: "only-on-failure",
   },
   projects: [

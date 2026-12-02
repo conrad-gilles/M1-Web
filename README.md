@@ -425,6 +425,14 @@ de chaque famille de fichiers) et prend une capture numérotée à chaque étape
 parcourt dans l'ordre pour voir ce que voit l'utilisateur. `node docker/run-tests.mjs e2e -- containers/walkthrough.spec.js`
 les refait seules.
 
+**Mémoire.** Les tests de navigateur sont lancés en cinq lots (un processus Playwright, donc un
+navigateur neuf, par lot ; `E2E_GROUP` range captures et rapports par lot dans
+`e2e/test-results-containers/artifacts/<lot>` et `report/<lot>`). Un seul processus pour les 226 tests
+grossissait jusqu'à 5 Go et plus, et finissait par « ENOMEM » : le job CI échouait alors même que
+tous les tests passaient. Pour la même raison, les traces Playwright sont désactivées (elles
+gardent en mémoire le contenu des médias) et le cache de MongoDB est limité à 256 Mo. La suite
+dure ainsi une dizaine de minutes. Avec des arguments (`-- -g MKV`), un seul lancement.
+
 La CI lance la même commande (job `containers`, qui ne bloque pas le
 déploiement). Le hook `pre-push` ne la lance pas : elle est trop longue.
 
