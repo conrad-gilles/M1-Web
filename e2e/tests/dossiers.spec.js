@@ -77,8 +77,17 @@ test("envoyer un dossier entier, puis télécharger un de ses fichiers sous son 
   await createRoom(page, "Alex");
   const card = uploadCard(page);
 
+  // L'avertissement sur le stockage n'est affiché que PENDANT l'envoi : avec deux petits fichiers, sur une
+  // machine rapide, l'envoi finissait avant la première vérification et le test échouait au hasard
+  // (il ne trouvait que le message final). On ralentit donc chaque envoi pour que l'avertissement
+  // reste visible assez longtemps.
+  await page.route("**/api/media", async (route) => {
+    if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+
   await folderInput(card).setInputFiles(alexFolder);
-  await expect(card.getByText(/Dossier « Ma série » : 2 fichier\(s\)/)).toContainText("stockage gratuit partagé");
+  await expect(card.getByText(/Dossier « Ma série » : 2 fichier\(s\), /)).toContainText("stockage gratuit partagé");
   await expect(card.getByText("Dossier « Ma série » : 2 fichier(s) ajouté(s) au salon.")).toBeVisible();
 
   // Le fichier est rangé dans son dossier, dans l'arborescence.
