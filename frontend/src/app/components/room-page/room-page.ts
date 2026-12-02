@@ -26,6 +26,8 @@ import { MediaLibraryComponent } from '../media-library/media-library';
 import { SyncPlayerComponent } from '../sync-player/sync-player';
 import { ChatComponent } from '../chat/chat';
 import { MediaTreeComponent } from '../media-tree/media-tree';
+import { IconComponent } from '../../shared/icons/icon';
+import { avatarClass, initialOf } from '../../shared/ui/avatar';
 
 const SNACKBAR_DURATION = 5000;
 /** Les notices « qui a fait quoi » sont brèves : elles se succèdent vite. */
@@ -33,7 +35,7 @@ const NOTICE_DURATION = 3000;
 
 /** A room: its code, its participants, its media files and the synced player. */
 @Component({
-  imports: [MediaLibraryComponent, SyncPlayerComponent, ChatComponent, MediaTreeComponent, NgTemplateOutlet],
+  imports: [MediaLibraryComponent, SyncPlayerComponent, ChatComponent, MediaTreeComponent, NgTemplateOutlet, IconComponent],
   host: { '[class.bar-in-header]': 'inHeader()' },
   templateUrl: './room-page.html',
   styleUrl: './room-page.css',
@@ -55,9 +57,10 @@ export class RoomPageComponent implements OnDestroy {
   private readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
   readonly server = this.i18n.server;
-  private readonly library = viewChild(MediaLibraryComponent);
 
   readonly session = this.sessionService.session;
+  readonly avatarClass = avatarClass;
+  readonly initialOf = initialOf;
   readonly isHost = this.sessionService.isHost;
 
   readonly room = signal<Room | null>(null);
@@ -90,9 +93,6 @@ export class RoomPageComponent implements OnDestroy {
       const notice = describeChange(change, this.session()?.participant.id ?? null, this.t);
       if (notice) this.snackBar.open(notice, undefined, { duration: NOTICE_DURATION });
     });
-
-    // Un autre participant a ajouté ou supprimé un média : la liste se recharge.
-    this.sync.mediaChanged$.pipe(takeUntilDestroyed()).subscribe(() => this.library()?.load());
 
     // À chaque (re)connexion du WebSocket, le salon est relu : un changement
     // de code survenu pendant la connexion ou une coupure (événement

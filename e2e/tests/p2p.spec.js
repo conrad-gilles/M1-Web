@@ -44,7 +44,7 @@ test("qualité adaptée : Sam voit ce que joue le lecteur d'Alex et pilote tout 
   await joinRoom(sam, code, "Sam");
 
   await shareLive(page, "Film diffusé");
-  await sam.locator(".media-card", { hasText: "Film diffusé" }).locator(".media-actions button", { hasText: "▶" }).click();
+  await sam.locator(".tree-card .file-row", { hasText: "Film diffusé" }).locator(".row.file").click();
   await readyVideo(page);
   // Celui qui partage n'a pas de choix de qualité ; le spectateur, si.
   await expect(page.locator("app-sync-player .quality")).toHaveCount(0);
@@ -95,12 +95,14 @@ test("dossier entier partagé en direct : Sam lit n'importe quel fichier du doss
   await card.locator("input[webkitdirectory]").setInputFiles(path.resolve(import.meta.dirname, "../fixtures/dossiers/alex/Ma série"));
   await expect(card.getByText("Dossier « Ma série » : 2 fichier(s) partagé(s) en direct")).toBeVisible();
 
-  const ep02 = sam.locator(".media-card", { hasText: "ep02.mp4" });
-  await expect(ep02).toContainText("Partagé en direct par Alex");
-  await expect(sam.locator(".media-card", { hasText: "ep01.mp4" })).toContainText("Partagé en direct par Alex");
+  const ep02 = sam.locator(".tree-card .file-row", { hasText: "ep02.mp4" });
+  // Dans la branche d'Alex, marqués « en direct ».
+  const alexBranch = sam.locator('.tree-card li[role="treeitem"]:has(> .row.user:has-text("Alex"))');
+  await expect(alexBranch.locator(".file-row", { hasText: "ep02.mp4" }).locator(".tag.p2p")).toHaveText("en direct");
+  await expect(alexBranch.locator(".file-row", { hasText: "ep01.mp4" }).locator(".tag.p2p")).toHaveText("en direct");
 
   // Sam choisit le deuxième fichier : il vient directement du navigateur d'Alex.
-  await ep02.locator(".media-actions button", { hasText: "▶" }).click();
+  await ep02.locator(".row.file").click();
   await Promise.all([readyVideo(page), readyVideo(sam)]);
   expect(await sam.evaluate(() => document.querySelector("app-sync-player video").currentSrc)).toContain("/p2p-stream/");
   expect(await sam.evaluate(() => document.querySelector("app-sync-player video").duration)).toBeCloseTo(5, 0);
@@ -123,7 +125,7 @@ for (const quality of ["original", "adaptive"]) {
     await joinRoom(sam, code, "Sam");
 
     await shareLive(page, "Film à deux onglets");
-    await sam.locator(".media-card", { hasText: "Film à deux onglets" }).locator(".media-actions button", { hasText: "▶" }).click();
+    await sam.locator(".tree-card .file-row", { hasText: "Film à deux onglets" }).locator(".row.file").click();
 
     await readyVideo(sam);
     const video = await sam.evaluate(() => {
@@ -144,13 +146,13 @@ test("Sam lit en direct le fichier d'Alex, synchronisé, sans rien envoyer au se
   await joinRoom(sam, code, "Sam");
 
   await shareLive(page, "Film en direct");
-  const card = sam.locator(".media-card", { hasText: "Film en direct" });
-  await expect(card).toContainText("Partagé en direct par Alex");
+  const card = sam.locator(".tree-card .file-row", { hasText: "Film en direct" });
+  await expect(card.locator(".tag.p2p")).toHaveText("en direct");
   // Pas de téléchargement par le serveur ; seulement en direct, depuis l'appareil d'Alex.
   await expect(card.locator("button.download:not(.p2p)")).toHaveCount(0);
   await expect(card.locator("button.download.p2p")).toHaveCount(1);
 
-  await card.locator(".media-actions button", { hasText: "▶" }).click();
+  await card.locator(".row.file").click();
   await Promise.all([readyVideo(page), readyVideo(sam)]);
   // Alex lit son propre fichier ; Sam, le flux reçu d'Alex.
   expect(await page.evaluate(() => document.querySelector("app-sync-player video").currentSrc)).toMatch(/^blob:/);
@@ -178,7 +180,7 @@ test("Alex recharge sa page : Sam est prévenu qu'Alex ne partage plus le fichie
 
   await page.reload();
   // Après le rechargement, Alex est invité à choisir de nouveau son fichier…
-  await sam.locator(".media-card", { hasText: "Film en direct" }).locator(".media-actions button", { hasText: "▶" }).click();
+  await sam.locator(".tree-card .file-row", { hasText: "Film en direct" }).locator(".row.file").click();
   await expect(page.locator("app-sync-player .local-pick")).toContainText("choisissez de nouveau ce fichier");
   // … et Sam sait pourquoi rien ne se lit.
   await expect(sam.locator("app-sync-player [role=alert]")).toContainText("Alex ne partage plus ce fichier");
@@ -215,8 +217,8 @@ test("téléchargement direct : Sam télécharge le fichier qu'Alex partage (pen
   await expect(local.getByText("chacun lira sa propre copie")).toBeVisible();
 
   // Sam lance le film d'Alex, puis le télécharge pendant la lecture.
-  const film = sam.locator(".media-card", { hasText: "Film diffusé" });
-  await film.locator(".media-actions button", { hasText: "▶" }).click();
+  const film = sam.locator(".tree-card .file-row", { hasText: "Film diffusé" });
+  await film.locator(".row.file").click();
   await readyVideo(sam);
   const [first] = await Promise.all([sam.waitForEvent("download"), film.locator("button.download.p2p").click()]);
   expect(first.suggestedFilename()).toBe("clip.mp4");
@@ -224,12 +226,12 @@ test("téléchargement direct : Sam télécharge le fichier qu'Alex partage (pen
   await expect.poll(async () => (await player(sam)).time).toBeGreaterThan(1); // la lecture continue
 
   // Et le fichier local d'Alex, qui ne passe jamais par le serveur.
-  const other = sam.locator(".media-card", { hasText: "Fichier local d'Alex" });
+  const other = sam.locator(".tree-card .file-row", { hasText: "Fichier local d'Alex" });
   const [second] = await Promise.all([sam.waitForEvent("download"), other.locator("button.download.p2p").click()]);
   expect(await fs.readFile(await second.path())).toEqual(await fs.readFile(CLIP));
 
   // Alex ne voit pas de bouton pour télécharger ses propres fichiers depuis lui-même.
-  await expect(page.locator(".media-card button.download.p2p")).toHaveCount(0);
+  await expect(page.locator(".tree-card .file-row button.download.p2p")).toHaveCount(0);
   expect(uploads).toEqual([]);
   expect(serverDownloads).toEqual([]);
 });

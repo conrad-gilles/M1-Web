@@ -1,11 +1,13 @@
 <article class="card player">
   <!-- Une seule ligne d'en-tête : titre du lecteur, média en cours, état. -->
   <div class="head">
-    <h2>{{ t('player.title') }}</h2>
-    @if (media(); as current) {
-      <p class="now-playing">{{ t('player.nowPlaying') }} <b>{{ current.title }}</b></p>
-    }
-    <span class="status" [class.offline]="!online()" role="status">{{ syncLabel() }}</span>
+    <div class="titles">
+      <h2>{{ t('player.title') }}</h2>
+      @if (media(); as current) {
+        <p class="now-playing"><span class="prefix">{{ t('player.nowPlaying') }}</span> <b>{{ current.title }}</b></p>
+      }
+    </div>
+    <span class="status" [class.offline]="!online()" role="status"><span class="dot" aria-hidden="true"></span>{{ syncLabel() }}</span>
   </div>
 
   @if (media(); as current) {
@@ -69,7 +71,7 @@
 
     @if (isP2pViewer()) {
       <!-- Partage direct : chaque spectateur choisit sa qualité, selon sa connexion. -->
-      <div class="quality" role="group" [attr.aria-label]="t('player.quality')">
+      <div class="quality segmented" role="group" [attr.aria-label]="t('player.quality')">
         <span>{{ t('player.quality') }}</span>
         <button
           type="button"
@@ -131,7 +133,7 @@
             <ol class="chat-overlay" aria-live="polite">
               @for (message of chatToasts(); track message.id) {
                 <li class="chat-toast">
-                  <b>{{ message.from.name }}</b> {{ message.image ? '🖼 ' + (message.text || t('chat.imageToast')) : message.text }}
+                  <b>{{ message.from.name }}</b> {{ message.image ? (message.text || t('chat.imageToast')) : message.text }}
                 </li>
               }
             </ol>
@@ -204,7 +206,7 @@
             <span class="spacer"></span>
             @if (fullscreenActive()) {
               <button type="button" class="chat-toggle" (click)="chatOpen.set(!chatOpen())" [attr.aria-pressed]="chatOpen()">
-                {{ t('player.chat') }}
+                <app-icon name="message" /> {{ t('player.chat') }}
               </button>
             }
             @if (playerKind() === 'video' && (url() || liveStream())) {
@@ -221,7 +223,7 @@
     </div>
 
     @if (needsGesture()) {
-      <button type="button" class="gesture" (click)="enableSound()">{{ t('player.join') }}</button>
+      <button type="button" class="gesture btn-primary" (click)="enableSound()">{{ t('player.join') }}</button>
     }
 
     @if (waitingFor().length > 0) {
@@ -237,20 +239,31 @@
           })
         }}
         @if (speed.received < speed.needed && p2pQuality() === 'original') {
-          <button type="button" class="switch-quality" (click)="setP2pQuality('adaptive')">
+          <button type="button" class="switch-quality btn-secondary" (click)="setP2pQuality('adaptive')">
             {{ t('player.switchAdaptive') }}
           </button>
         }
       </p>
     }
   } @else if (!error()) {
-    <p>{{ state() ? t('player.loading') : t('player.empty') }}</p>
+    <!-- Rien dans le lecteur : le cadre sombre explique comment commencer. -->
+    <div class="empty-stage">
+      <span class="empty-icon"><app-icon name="play" [size]="26" [filled]="true" /></span>
+      <p class="empty-text">{{ state() ? t('player.loading') : t('player.empty') }}</p>
+      @if (!state()) {
+        <ol class="steps">
+          <li><span class="step">1</span>{{ t('room.step1') }}</li>
+          <li><span class="step">2</span>{{ t('room.step2') }}</li>
+          <li><span class="step">3</span>{{ t('room.step3') }}</li>
+        </ol>
+      }
+    </div>
   }
 
   @if (error()) {
     <p class="message error" role="alert">
       {{ server(error()) }}
-      <button type="button" (click)="retry()">{{ t('player.retry') }}</button>
+      <button type="button" class="btn-outline" (click)="retry()">{{ t('player.retry') }}</button>
     </p>
   }
   @if (commandError()) {

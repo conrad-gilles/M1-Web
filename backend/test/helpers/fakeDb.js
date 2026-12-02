@@ -19,6 +19,9 @@ function matches(doc, filter = {}) {
   const plain = typeof doc.toObject === "function" ? doc.toObject() : doc;
   return Object.entries(filter).every(([key, condition]) => {
     const values = valuesAt(plain, key.split("."));
+    if (condition instanceof RegExp) {
+      return values.some((value) => condition.test(String(value)));
+    }
     if (condition && typeof condition === "object" && "$lt" in condition) {
       return values.some((value) => comparable(value) < comparable(condition.$lt));
     }

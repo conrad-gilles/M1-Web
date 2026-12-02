@@ -1,43 +1,147 @@
 :host { display: block; }
 
-/* Les deux formulaires, côte à côte et centrés : rien d'autre à lire avant d'agir. */
+/* Présentation à gauche, formulaires à droite ; une colonne sur téléphone. */
 .home {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  max-width: 900px;
-  min-height: calc(100dvh - 7rem); /* hauteur de la fenêtre moins l'en-tête */
+  gap: var(--space-6);
+  max-width: 1160px;
+  min-height: calc(100dvh - 64px);
   margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
 }
 
-.grid {
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  align-items: start;
+.banner { margin: 0; }
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) 64px;
 }
 
-.card h2 { margin-top: 0; }
+.intro { flex: 1 1 420px; min-width: 0; max-width: 560px; }
+
+.tagline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 12px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--accent-soft-fg);
+  background: var(--accent-soft);
+  border-radius: var(--radius-pill);
+}
+
+.tagline .dot { background: var(--accent); }
+
+h1 {
+  margin: var(--space-5) 0 var(--space-4);
+  font-size: var(--fs-display);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+
+.lead {
+  max-width: 520px;
+  margin: 0 0 var(--space-7);
+  font-size: 1.125rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--fs-body);
+}
+
+.step {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--accent-soft-fg);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+/* La grande carte : les deux formulaires l'un sous l'autre. */
+.forms {
+  flex: 1 1 360px;
+  max-width: 460px;
+  padding: var(--space-7);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 24px 48px -24px var(--card-shadow);
+}
+
+/* Les deux <article class="card"> gardent leur rôle, sans leur cadre. */
+.forms .card {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.forms h2 { margin: 0 0 var(--space-4); font-size: 1.25rem; }
+
+form { display: grid; gap: var(--space-1); }
+form label { margin-bottom: var(--space-3); }
+form button { width: 100%; }
+
+.fields { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
+.fields label { flex: 1 1 150px; }
 
 .code {
-  font-family: ui-monospace, monospace;
-  font-size: 1.2rem;
-  letter-spacing: 0.25em;
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
   text-transform: uppercase;
 }
 
-.message {
-  margin: 0 0 0.75rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  font-size: 0.9rem;
+/* Séparateur « ou » entre les deux formulaires. */
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-6) 0;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
 }
 
-.message.error {
-  margin: 0.75rem 0 0;
-  background: var(--error-bg);
-  color: var(--error-fg);
-}
-
-.message.info {
-  background: var(--info-bg);
-  color: var(--info-fg);
+@media (max-width: 600px) {
+  .home { justify-content: flex-start; min-height: 0; padding: var(--space-6) var(--space-4); }
+  .columns { gap: var(--space-6); }
+  .lead { margin-bottom: var(--space-5); font-size: 1rem; }
+  .forms { padding: var(--space-5); }
+  .code { text-align: center; }
 }

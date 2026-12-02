@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createRoom, joinError, newPerson, tryToJoin } from "./helpers.js";
+import { createRoom, joinError, newPerson, tryToJoin, openRoomMenu } from "./helpers.js";
 
 test("l'API répond et le site s'affiche", async ({ page, request }) => {
   expect(await (await request.get("/api/health")).json()).toEqual({ status: "ok" });
@@ -18,6 +18,7 @@ test("créer un salon sans compte, avec un simple nom", async ({ page }) => {
   await expect(page.locator(".code")).toHaveText(code);
   await expect(page.locator(".participants li")).toContainText(["Alex"]);
   // Le créateur est l'hôte.
+  await openRoomMenu(page);
   await expect(page.getByRole("button", { name: "Fermer le salon" })).toBeVisible();
 });
 

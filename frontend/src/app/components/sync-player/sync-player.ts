@@ -15,6 +15,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChatComponent } from '../chat/chat';
+import { IconComponent } from '../../shared/icons/icon';
 import { ChatMessage } from '../../shared/models/chat-message.model';
 import { Media } from '../../shared/models/media.model';
 import { PlaybackState } from '../../shared/models/playback-state.model';
@@ -135,7 +136,7 @@ export function mediaErrorMessage(status: number): TranslationKey {
  */
 @Component({
   selector: 'app-sync-player',
-  imports: [ChatComponent],
+  imports: [ChatComponent, IconComponent],
   // Commandes Media Chrome (<media-play-button>…), enregistrées dans main.ts.
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './sync-player.html',

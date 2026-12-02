@@ -33,7 +33,7 @@ for (const width of [320, 375]) {
     test("salon avec un média dans le lecteur", async ({ page }) => {
       await createRoom(page, "Alexandra-Marie");
       await uploadSong(page, "Un titre de morceau vraiment très long pour un écran de téléphone");
-      await page.locator(".media-actions button", { hasText: "▶" }).click();
+      await page.locator(".tree-card .row.file").click();
       await expect(page.locator("app-sync-player .controls")).toBeVisible();
 
       await expectNoOverflow(page);

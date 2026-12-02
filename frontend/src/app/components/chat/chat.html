@@ -1,11 +1,12 @@
 <article class="card chat">
-  <h2>{{ t('chat.title') }}</h2>
+  <div class="chat-head"><h2>{{ t('chat.title') }}</h2></div>
 
   <ol #list class="messages" [attr.aria-label]="t('chat.title')" aria-live="polite">
     @for (message of messages(); track message.id) {
       <li [class.mine]="isMine(message.from.id)">
         <span class="meta">
           <b>{{ isMine(message.from.id) ? t('chat.you') : message.from.name }}</b>
+          <span aria-hidden="true">·</span>
           <time>{{ time(message.at) }}</time>
         </span>
         @if (message.image) {
@@ -23,7 +24,10 @@
         }
       </li>
     } @empty {
-      <li class="empty">{{ t('chat.empty') }}</li>
+      <li class="empty">
+        <span class="empty-icon"><app-icon name="message" [size]="22" /></span>
+        {{ t('chat.empty') }}
+      </li>
     }
   </ol>
 
@@ -41,13 +45,13 @@
     />
     <button
       type="button"
-      class="attach"
+      class="attach btn-icon btn-ghost"
       [disabled]="sending() || !online()"
       [attr.aria-label]="t('chat.image')"
       [title]="t('chat.imageHint')"
       (click)="pickImage()"
     >
-      🖼
+      <app-icon name="image" />
     </button>
     <input
       [formControl]="text"
@@ -57,7 +61,10 @@
       autocomplete="off"
       (paste)="onPaste($event)"
     />
-    <button type="submit" [disabled]="text.invalid || sending() || !online()">{{ t('chat.send') }}</button>
+    <button type="submit" class="btn-primary send" [disabled]="text.invalid || sending() || !online()">
+      <app-icon name="send" [size]="16" />
+      <span class="label">{{ t('chat.send') }}</span>
+    </button>
   </form>
   @if (error()) {
     <p class="message error" role="alert">{{ server(error()) }}</p>

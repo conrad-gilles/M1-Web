@@ -1,14 +1,10 @@
-import { RoomSessionService } from '../../shared/services/room-session.service';
-import { SyncService } from '../../shared/services/sync.service';
-import { P2pService } from '../../shared/p2p/p2p.service';
-import { P2pError } from '../../shared/p2p/p2p-transfer';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpEventType, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { Page } from '../../shared/models/page.model';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Media } from '../../shared/models/media.model';
+import { AuthService } from '../../shared/services/auth.service';
 import { VideoConverterService } from '../../shared/services/video-converter.service';
+import { provideRouter } from '@angular/router';
 import { MediaLibraryComponent } from './media-library';
 
 const track = (id: string, title = `Morceau ${id}`): Media => ({
@@ -25,52 +21,27 @@ const track = (id: string, title = `Morceau ${id}`): Media => ({
   createdAt: '2026-10-01T10:00:00.000Z',
 });
 
-const page = (items: Media[], current = 1, pages = 1): Page<Media> => ({
-  items,
-  page: current,
-  limit: 5,
-  total: items.length,
-  pages,
-});
-
 describe('MediaLibraryComponent', () => {
   let fixture: ComponentFixture<MediaLibraryComponent>;
   let component: MediaLibraryComponent;
   let http: HttpTestingController;
-  let snackBar: { open: ReturnType<typeof vi.fn> };
   let converter: { toMp4: ReturnType<typeof vi.fn> };
-  let confirmSpy: ReturnType<typeof vi.spyOn>;
 
-  /** Requête GET de liste (l'upload POST partage la même URL). */
-  const expectList = (pageNumber: number): TestRequest =>
-    http.expectOne(
-      (req) =>
-        req.method === 'GET' && req.url === '/api/media' && req.params.get('page') === String(pageNumber),
-    );
-
-  /** Crée le composant sans répondre à la liste initiale. */
-  const createPending = () => {
+  /** Crée le composant : il n'envoie aucune requête (la liste est dans l'arborescence). */
+  const create = () => {
     fixture = TestBed.createComponent(MediaLibraryComponent);
     component = fixture.componentInstance;
-  };
-
-  /** Crée le composant et répond à la liste initiale (page 1). */
-  const create = (initial: Page<Media> = page([track('a'), track('b')])) => {
-    createPending();
-    expectList(1).flush(initial);
     fixture.detectChanges();
   };
 
   beforeEach(() => {
     localStorage.clear();
-    snackBar = { open: vi.fn() };
     converter = { toMp4: vi.fn() };
-    confirmSpy = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
+        provideRouter([]),
         provideHttpClientTesting(),
-        { provide: MatSnackBar, useValue: snackBar },
         // Le vrai convertisseur charge FFmpeg (WebAssembly) : testé de bout en bout.
         { provide: VideoConverterService, useValue: converter },
       ],
@@ -80,52 +51,7 @@ describe('MediaLibraryComponent', () => {
 
   afterEach(() => {
     http.verify();
-    confirmSpy.mockRestore();
     localStorage.clear();
-  });
-
-  describe('bibliothèque', () => {
-    it('charge la page 1 avec page et limit puis affiche une card par piste', () => {
-      createPending();
-      const request = expectList(1);
-      expect(request.request.params.get('limit')).toBe('5');
-      request.flush(page([track('a'), track('b')]));
-      fixture.detectChanges();
-
-      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.media-card');
-      expect(cards.length).toBe(2);
-      expect(cards[0].textContent).toContain('Morceau a');
-    });
-
-    it("affiche un message d'erreur après un échec HTTP", () => {
-      createPending();
-      expectList(1).flush({ message: 'Erreur serveur' }, { status: 500, statusText: 'Server Error' });
-      fixture.detectChanges();
-
-      expect(component.listError()).toBe('Erreur serveur');
-      expect(component.loading()).toBe(false);
-      const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
-      expect(alert?.textContent).toContain('Erreur serveur');
-    });
-
-    it('go() fait une nouvelle requête avec la page demandée', () => {
-      create(page([track('a')], 1, 3));
-
-      component.go(2);
-
-      expectList(2).flush(page([track('c')], 2, 3));
-      expect(component.page()).toBe(2);
-      expect(component.medias()[0].id).toBe('c');
-    });
-
-    it('go() ne fait aucune requête hors des bornes ni sur la page courante', () => {
-      create(page([track('a')], 1, 3));
-
-      component.go(0);
-      component.go(4);
-      component.go(1);
-      // http.verify() (afterEach) échoue si une requête a été envoyée
-    });
   });
 
   describe('onglets « Ajouter un média »', () => {
@@ -166,164 +92,93 @@ describe('MediaLibraryComponent', () => {
       expect(panel('local').hidden).toBe(false);
       expect(panel('local').querySelector('app-local-media')).not.toBeNull();
     });
+  });
 
-    it('la liste des médias reste visible quel que soit l’onglet', () => {
+  describe('onglet « Mon compte » et case « Garder » (compte facultatif)', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const labels = () => Array.from(root().querySelectorAll('[role="tab"]')).map((tab) => tab.textContent?.trim());
+    const libraryList = () => http.expectOne((req) => req.method === 'GET' && req.url === '/api/library');
+    const emptyLibrary = { items: [], page: 1, limit: 5, total: 0, pages: 1, usedBytes: 0, quotaBytes: 1 };
+    const login = () =>
+      TestBed.inject(AuthService).user.set({ id: 'u1', username: 'alex', displayName: 'Alex', avatarColor: 'teal', createdAt: '' });
+    /** Connecté avant l'ouverture : l'onglet « Mon compte » lit la bibliothèque. */
+    const createLoggedIn = () => {
+      login();
       create();
-
-      tabs()[1].click();
+      libraryList().flush(emptyLibrary);
       fixture.detectChanges();
+    };
 
-      expect((fixture.nativeElement as HTMLElement).querySelectorAll('.list-panel .media-card').length).toBe(2);
+    it('sans compte : ni onglet « Mon compte », ni case « Garder »', () => {
+      create();
+      expect(labels()).not.toContain('Mon compte');
+      expect(root().querySelector('#panel-account')).toBeNull();
+      expect(root().querySelector('.keep')).toBeNull();
     });
-  });
 
-  describe('téléchargement direct (P2P) des fichiers des autres', () => {
-    const ALEX = { id: 'alex', name: 'Alex' };
-    let download: ReturnType<typeof vi.spyOn>;
-    const p2pButton = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.download.p2p');
+    it('connecté : un quatrième onglet et la case « Garder » (décochée) ; à la déconnexion, retour à « Envoyer »', () => {
+      createLoggedIn();
+      expect(labels()).toEqual(['Envoyer', 'Fichier local', 'En direct (P2P)', 'Mon compte']);
+      expect(root().querySelector('.keep')?.textContent?.trim()).toBe('Garder aussi dans ma bibliothèque');
+      expect(component.keep.value).toBe(false);
 
-    beforeEach(() => {
-      TestBed.inject(RoomSessionService).open({
-        room: { code: 'K7P2QX', participants: [], expiresAt: '2026-12-02T10:00:00.000Z' },
-        participant: { id: 'sam', name: 'Sam' },
-        token: 'jeton',
+      component.tab.set('account');
+      fixture.detectChanges();
+      const panel = root().querySelector<HTMLElement>('#panel-account')!;
+      expect(panel.hidden).toBe(false);
+      expect(panel.querySelector('app-account-tab')).not.toBeNull();
+
+      TestBed.inject(AuthService).user.set(null);
+      fixture.detectChanges();
+      expect(component.activeTab()).toBe('upload');
+      expect(root().querySelector('#panel-account')).toBeNull();
+    });
+
+    it('« Garder » cochée : envoi dans la bibliothèque, puis ajout au salon, sans /api/media', () => {
+      createLoggedIn();
+      component.file = new File(['abc'], 'song.mp3', { type: 'audio/mpeg' });
+      component.title.setValue('Mon titre');
+      component.keep.setValue(true);
+
+      component.upload();
+      const upload = http.expectOne((req) => req.method === 'POST' && req.url === '/api/library');
+      expect((upload.request.body as FormData).get('title')).toBe('Mon titre');
+      upload.event({ type: HttpEventType.UploadProgress, loaded: 1, total: 2 });
+      expect(component.uploadState()).toEqual({ status: 'uploading', percent: 50 });
+      upload.flush({ id: 'l1', title: 'Mon titre' });
+
+      http.expectOne({ method: 'POST', url: '/api/library/l1/add-to-room' }).flush(track('m1', 'Mon titre'));
+      expect(component.uploadState()).toEqual({ status: 'success', title: 'Mon titre' });
+      libraryList().flush(emptyLibrary); // l'onglet « Mon compte » est relu
+      // http.verify() (afterEach) : aucune requête vers /api/media en POST.
+    });
+
+    it('« Garder » non cochée : envoi normal au salon', () => {
+      createLoggedIn();
+      component.file = new File(['abc'], 'song.mp3', { type: 'audio/mpeg' });
+
+      component.upload();
+      http.expectOne((req) => req.method === 'POST' && req.url === '/api/media').flush(track('m2'));
+    });
+
+    it('« Garder » : bibliothèque pleine, message du serveur, formulaire rendu', () => {
+      createLoggedIn();
+      component.file = new File(['abc'], 'song.mp3', { type: 'audio/mpeg' });
+      component.keep.setValue(true);
+
+      component.upload();
+      http
+        .expectOne((req) => req.method === 'POST' && req.url === '/api/library')
+        .flush(
+          { message: 'Bibliothèque pleine (2 Go par compte) : supprimez des éléments' },
+          { status: 413, statusText: 'Payload Too Large' },
+        );
+
+      expect(component.uploadState()).toEqual({
+        status: 'error',
+        message: 'Bibliothèque pleine (2 Go par compte) : supprimez des éléments',
       });
-      TestBed.inject(SyncService).participants.set([ALEX, { id: 'sam', name: 'Sam' }]);
-      download = vi.spyOn(TestBed.inject(P2pService), 'download').mockResolvedValue(undefined);
-    });
-
-    it('partage direct ou fichier local d’un autre participant connecté : bouton ⬇, téléchargé depuis son appareil', async () => {
-      create(page([{ ...track('p'), source: 'p2p', owner: ALEX, addedBy: ALEX }]));
-
-      expect(p2pButton()?.getAttribute('title')).toContain('directement depuis l’appareil de Alex');
-      p2pButton()!.click();
-      await vi.waitFor(() => expect(download).toHaveBeenCalled());
-
-      expect(download.mock.calls[0][0]).toMatchObject({ id: 'p' });
-      await vi.waitFor(() => expect(snackBar.open).toHaveBeenCalled());
-      expect(snackBar.open.mock.calls.at(-1)![0]).toContain('Téléchargement de « Morceau p » depuis l’appareil de Alex');
-    });
-
-    it('fichier local ajouté par un autre : téléchargeable aussi', () => {
-      create(page([{ ...track('l'), source: 'local', duration: 8, addedBy: ALEX }]));
-      expect(p2pButton()).not.toBeNull();
-    });
-
-    it('ses propres fichiers, ou ceux d’un participant parti : pas de bouton', () => {
-      create(
-        page([
-          { ...track('mien'), source: 'p2p', owner: { id: 'sam', name: 'Sam' }, addedBy: { id: 'sam', name: 'Sam' } },
-          { ...track('parti'), source: 'local', duration: 8, addedBy: { id: 'lou', name: 'Lou' } },
-        ]),
-      );
-      expect(p2pButton()).toBeNull();
-    });
-
-    it('le fichier n’est plus ouvert chez lui : explication', async () => {
-      download.mockRejectedValue(new P2pError('not-shared'));
-      create(page([{ ...track('p'), source: 'p2p', owner: ALEX, addedBy: ALEX }]));
-
-      p2pButton()!.click();
-      await vi.waitFor(() => expect(snackBar.open).toHaveBeenCalled());
-
-      expect(snackBar.open.mock.calls.at(-1)![0]).toContain('Alex n’a plus ce fichier ouvert');
-    });
-  });
-
-  describe('suppression', () => {
-    it('affiche un bouton « Supprimer » dans chaque card', () => {
-      create();
-
-      const buttons = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.media-card .danger'),
-      );
-      expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Supprimer', 'Supprimer']);
-    });
-
-    it("n'envoie aucune requête quand la confirmation est refusée", () => {
-      create();
-      confirmSpy.mockReturnValue(false);
-
-      component.remove(track('a'));
-
-      expect(confirmSpy).toHaveBeenCalledOnce();
-      expect(component.deletingId()).toBeNull();
-      expect(snackBar.open).not.toHaveBeenCalled();
-    });
-
-    it('appelle DELETE /api/media/:id, notifie puis recharge la liste', () => {
-      create();
-
-      component.remove(track('a', 'Blues'));
-
-      const del = http.expectOne('/api/media/a');
-      expect(del.request.method).toBe('DELETE');
-      expect(component.deletingId()).toBe('a');
-      del.flush(null, { status: 204, statusText: 'No Content' });
-
-      expect(component.deletingId()).toBeNull();
-      expect(snackBar.open).toHaveBeenCalledWith('« Blues » a été supprimé.', 'OK', expect.anything());
-      expectList(1).flush(page([track('b')]));
-      expect(component.medias().map((t) => t.id)).toEqual(['b']);
-    });
-
-    it("ignore un second clic pendant qu'une suppression est en cours", () => {
-      create();
-
-      component.remove(track('a'));
-      component.remove(track('b'));
-
-      // expectOne échouerait s'il y avait deux requêtes DELETE
-      http.expectOne((req) => req.method === 'DELETE').flush(null, { status: 204, statusText: 'No Content' });
-      expectList(1).flush(page([]));
-      expect(confirmSpy).toHaveBeenCalledOnce();
-    });
-
-    it("404 : le média n'existe plus → message + rechargement", () => {
-      create();
-
-      component.remove(track('a'));
-      http
-        .expectOne('/api/media/a')
-        .flush({ message: 'Piste inconnue' }, { status: 404, statusText: 'Not Found' });
-
-      expect(component.deletingId()).toBeNull();
-      expect(snackBar.open).toHaveBeenCalledWith(
-        expect.stringContaining("n'existe plus"),
-        'OK',
-        expect.anything(),
-      );
-      // La card obsolète disparaît après le rechargement.
-      expectList(1).flush(page([track('b')]));
-      expect(component.medias().map((t) => t.id)).toEqual(['b']);
-    });
-
-    it('autre erreur : affiche le message du serveur sans recharger', () => {
-      create();
-
-      component.remove(track('a'));
-      http
-        .expectOne('/api/media/a')
-        .flush({ message: 'Erreur interne' }, { status: 500, statusText: 'Server Error' });
-
-      expect(component.deletingId()).toBeNull();
-      expect(snackBar.open).toHaveBeenCalledWith('Erreur interne', 'OK', expect.anything());
-      expect(component.medias().length).toBe(2); // liste inchangée, aucun GET supplémentaire
-    });
-
-    it("recule d'une page quand la dernière piste de la page courante est supprimée", () => {
-      create(page([track('a')], 1, 2));
-      component.go(2);
-      expectList(2).flush(page([track('z')], 2, 2));
-
-      component.remove(track('z'));
-      http.expectOne('/api/media/z').flush(null, { status: 204, statusText: 'No Content' });
-      // La page 2 est maintenant vide : le serveur ne compte plus qu'une page.
-      expectList(2).flush({ items: [], page: 2, limit: 5, total: 5, pages: 1 });
-      expectList(1).flush(page([track('a')], 1, 1));
-
-      expect(component.page()).toBe(1);
-      expect(component.medias().map((t) => t.id)).toEqual(['a']);
+      expect(component.title.enabled).toBe(true);
     });
   });
 
@@ -356,7 +211,6 @@ describe('MediaLibraryComponent', () => {
 
       component.upload(); // ignoré : une seconde requête ferait échouer http.verify()
       request.flush(track('new', 'Mon titre'));
-      expectList(1).flush(page([track('new', 'Mon titre')]));
     });
 
     it('barre indéterminée quand la taille totale est inconnue', () => {
@@ -369,13 +223,10 @@ describe('MediaLibraryComponent', () => {
 
       expect(component.uploadState()).toEqual({ status: 'uploading', percent: null });
       request.flush(track('new'));
-      expectList(1).flush(page([track('new')]));
     });
 
-    it('succès : état success, formulaire vidé et première page rechargée', () => {
-      create(page([track('a')], 1, 2));
-      component.go(2);
-      expectList(2).flush(page([track('z')], 2, 2));
+    it('succès : état success, formulaire vidé', () => {
+      create();
       component.file = audioFile();
       component.title.setValue('Mon titre');
 
@@ -390,8 +241,6 @@ describe('MediaLibraryComponent', () => {
       expect(component.file).toBeUndefined();
       expect(component.title.value).toBe('');
       expect(component.title.enabled).toBe(true);
-      expect(component.page()).toBe(1);
-      expectList(1).flush(page([track('new', 'Mon titre')]));
     });
 
     it('échec : état error avec le message du serveur, formulaire réactivé', () => {
@@ -409,7 +258,6 @@ describe('MediaLibraryComponent', () => {
       // Un nouvel essai est possible après l'échec.
       component.upload();
       postRequest().flush(track('ok'));
-      expectList(1).flush(page([track('ok')]));
     });
 
     it('envoie le titre par défaut (nom du fichier) quand le titre est vide', () => {
@@ -421,7 +269,6 @@ describe('MediaLibraryComponent', () => {
 
       expect((request.request.body as FormData).get('title')).toBe('song.mp3');
       request.flush(track('new'));
-      expectList(1).flush(page([track('new')]));
     });
 
     describe('vidéo MOV/AVI/MKV convertie avant l’envoi', () => {
@@ -442,7 +289,6 @@ describe('MediaLibraryComponent', () => {
 
         expect(converter.toMp4).not.toHaveBeenCalled();
         postRequest().flush(track('new'));
-        expectList(1).flush(page([track('new')]));
       });
 
       it('convertit, affiche la progression, puis envoie le MP4', async () => {
@@ -479,7 +325,6 @@ describe('MediaLibraryComponent', () => {
         // Le titre par défaut reste le nom choisi par l'utilisateur.
         expect((request.request.body as FormData).get('title')).toBe('Vacances.mkv');
         request.flush(track('new'));
-        expectList(1).flush(page([track('new')]));
         expect(component.uploadState()).toEqual({ status: 'success', title: 'Morceau new' });
       });
 
@@ -511,7 +356,6 @@ describe('MediaLibraryComponent', () => {
         const request = postRequest();
         expect(((request.request.body as FormData).get('file') as File).size).toBe(30 * 1024 * 1024);
         request.flush(track('new'));
-        expectList(1).flush(page([track('new')]));
       });
     });
 
@@ -536,7 +380,6 @@ describe('MediaLibraryComponent', () => {
       expect(body.get('file')).toBe(file);
       expect(body.get('title')).toBe('Mon titre');
       request.flush(track('new', 'Mon titre'));
-      expectList(1).flush(page([track('new', 'Mon titre')]));
     });
 
     it('rejette un fichier invalide avant tout appel HTTP', () => {
@@ -552,52 +395,12 @@ describe('MediaLibraryComponent', () => {
     });
   });
 
-  describe('lecture', () => {
-    it('signale le média choisi sans le charger elle-même', () => {
-      create();
-      const selected: Media[] = [];
-      component.selected.subscribe((media) => selected.push(media));
-
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.media-actions button')?.click();
-
-      expect(selected.map((media) => media.id)).toEqual(['a']);
-      // http.verify() (afterEach) garantit qu'aucune requête n'est partie
-    });
-
-    it('met en évidence le média chargé dans le lecteur du salon', () => {
-      create();
-
-      fixture.componentRef.setInput('activeMediaId', 'b');
-      fixture.detectChanges();
-
-      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.media-card');
-      expect(cards[0].classList.contains('playing')).toBe(false);
-      expect(cards[1].classList.contains('playing')).toBe(true);
-      expect(cards[1].textContent).toContain('Dans le lecteur');
-    });
-  });
-
   describe('filtre et validation', () => {
     /** Choisit un fichier sans lancer l'envoi qui suit (testé dans « upload »). */
     const pick = (event: Event) => {
       vi.spyOn(component, 'upload').mockImplementation(() => undefined);
       component.choose(event);
     };
-
-    it('filtre la page affichée par titre, sans requête', () => {
-      create(page([track('a', 'Blues du soir'), track('b', 'Jazz manouche')]));
-
-      component.filterText.set('  JAZZ ');
-      fixture.detectChanges();
-
-      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.media-card');
-      expect(cards.length).toBe(1);
-      expect(cards[0].textContent).toContain('Jazz manouche');
-
-      component.filterText.set('aucun');
-      fixture.detectChanges();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Aucun média ne correspond à ce filtre');
-    });
 
     it('accepte un fichier de plus de 25 Mo sans avertissement (moins de 1 Go)', () => {
       create();
@@ -621,7 +424,7 @@ describe('MediaLibraryComponent', () => {
 
       const root = fixture.nativeElement as HTMLElement;
       expect(component.file?.name).toBe('film.mp4');
-      expect(root.querySelector('.message.warning')?.textContent).toContain(
+      expect(root.querySelector('#panel-upload .message.warning')?.textContent).toContain(
         'Fichier de 1.5 Go : le stockage gratuit ne permet que 1 Go de lecture par jour',
       );
       expect(component.upload).toHaveBeenCalled(); // l'envoi part quand même
@@ -688,7 +491,7 @@ describe('MediaLibraryComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
       expect(component.fileError()).toBe('');
       expect(component.file?.name).toBe('film.mov');
-      expect(root.querySelector('.message.warning')?.textContent).toContain(
+      expect(root.querySelector('#panel-upload .message.warning')?.textContent).toContain(
         "Conversion d'un gros fichier (250.0 Mo, 200 Mo recommandés au plus)",
       );
       // L'envoi part quand même.
@@ -699,7 +502,7 @@ describe('MediaLibraryComponent', () => {
       pick({ target: { files: [small], value: 'clip.mkv' } } as unknown as Event);
       fixture.detectChanges();
       expect(component.fileWarning()).toBe('');
-      expect(root.querySelector('.message.warning')).toBeNull();
+      expect(root.querySelector('#panel-upload .message.warning')).toBeNull();
     });
 
     it("n'avertit pas pour un gros fichier qui n'a pas besoin de conversion", () => {
@@ -720,45 +523,6 @@ describe('MediaLibraryComponent', () => {
 
       expect(component.file).toBeUndefined();
       expect(component.fileError()).toContain('Format non supporté');
-    });
-
-    it('affiche un média local avec son badge et sa durée, sans taille ni format', () => {
-      create(
-        page([
-          { ...track('loc', 'Film du soir'), source: 'local', duration: 5423.48, kind: 'video', size: 1.4e9 },
-        ]),
-      );
-
-      const card = (fixture.nativeElement as HTMLElement).querySelector('.media-card')!;
-      expect(card.querySelector('.badge.local')?.textContent).toContain('Fichier local');
-      expect(card.textContent?.replace(/\s+/g, ' ')).toContain('Vidéo · durée 1:30:23');
-      expect(card.textContent).not.toContain('Go');
-    });
-
-    it('télécharge un média envoyé sous son nom d’origine ; pas de bouton pour un média local', () => {
-      create(page([track('a'), { ...track('loc'), source: 'local', duration: 60 }]));
-      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.media-card');
-
-      expect(cards[1].querySelector('button.download')).toBeNull();
-      const button = cards[0].querySelector<HTMLButtonElement>('button.download')!;
-      expect(button.title).toContain('quota gratuit de 1 Go de téléchargement par jour');
-      button.click();
-      http.expectOne('/api/media/a/download').flush({ url: '/api/media/a/stream?token=t', expiresAt: '' });
-
-      expect(click).toHaveBeenCalledTimes(1);
-      const link = click.mock.contexts[0] as HTMLAnchorElement;
-      expect(link.getAttribute('href')).toBe('/api/media/a/stream?token=t');
-      expect(link.download).toBe('a.mp3');
-      click.mockRestore();
-    });
-
-    it('affiche le dossier d’origine d’un média', () => {
-      create(page([{ ...track('a'), folder: 'Ma série' }]));
-
-      expect((fixture.nativeElement as HTMLElement).querySelector('.media-card .folder')?.textContent).toContain(
-        'Dossier « Ma série »',
-      );
     });
 
     describe('envoi d’un dossier entier', () => {
@@ -790,10 +554,9 @@ describe('MediaLibraryComponent', () => {
         expect(text).toContain('Ignorés (format non accepté) : notes.wma');
         for (const name of ['a.mp3', 'b.mp3']) (await vi.waitFor(() => postRequest())).flush(track(name));
         await pending;
-        expectList(1).flush(page([track('b.mp3'), track('a.mp3')]));
       });
 
-      it('envoie les fichiers un par un avec le nom du dossier, puis recharge la liste', async () => {
+      it('envoie les fichiers un par un avec le nom du dossier', async () => {
         create();
         // Choisir le dossier suffit : pas de bouton « Envoyer le dossier ».
         const pending = chooseFolder([inFolder('Musique/a.mp3', 'audio/mpeg'), inFolder('Musique/b.mp3', 'audio/mpeg')]);
@@ -806,7 +569,6 @@ describe('MediaLibraryComponent', () => {
           request.flush({ ...track(name), folder: 'Musique' });
         }
         await pending;
-        expectList(1).flush(page([track('b.mp3'), track('a.mp3')]));
         fixture.detectChanges();
 
         expect((fixture.nativeElement as HTMLElement).textContent).toContain(
@@ -828,7 +590,6 @@ describe('MediaLibraryComponent', () => {
           { status: 507, statusText: 'Insufficient Storage' },
         );
         await pending;
-        expectList(1).flush(page([track('a.mp3')]));
         fixture.detectChanges();
 
         http.expectNone((req) => req.method === 'POST');
@@ -839,16 +600,13 @@ describe('MediaLibraryComponent', () => {
       });
     });
 
-    it('formate tailles, dates et types pour l’affichage', () => {
+    it('formate les tailles pour l’affichage', () => {
       create();
 
       expect(component.formatSize(512)).toBe('512 o');
       expect(component.formatSize(2048)).toBe('2.0 Ko');
       expect(component.formatSize(3 * 1024 * 1024)).toBe('3.0 Mo');
       expect(component.formatSize(5 * 1024 ** 4)).toBe('5120.0 Go');
-      expect(component.formatMimeType('audio/mpeg')).toBe('MPEG');
-      expect(component.formatMimeType('video/mp4')).toBe('MP4');
-      expect(component.formatDate('2026-11-15T10:00:00.000Z')).toBe('15 nov. 2026');
     });
   });
 });

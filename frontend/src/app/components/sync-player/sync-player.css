@@ -1,39 +1,64 @@
 :host { display: block; }
 
-.player { padding: 0.75rem 1rem; }
+.player {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 
-/* En-tête : titre, média en cours et état sur une ligne. */
+/* En-tête : « Lecteur du salon » en surtitre, le média en cours, l'état à droite. */
 .head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.75rem;
-  margin-bottom: 0.5rem;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-.head h2 { margin: 0; font-size: 1.1rem; }
-
-.status {
-  margin-left: auto;
-  padding: 0.15rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  color: var(--success-fg);
-  background: var(--success-bg);
+.titles {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.status.offline {
-  color: var(--error-fg);
-  background: var(--error-bg);
+.head h2 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-eyebrow);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .now-playing {
   min-width: 0;
   margin: 0;
   overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.now-playing .prefix { font-weight: 500; color: var(--text-muted); }
+.now-playing b { font-weight: 600; }
+
+.status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--success-fg);
+  background: var(--success-bg);
+  border-radius: var(--radius-pill);
+}
+
+.status.offline { color: var(--error-fg); background: var(--error-bg); }
+.status.offline .dot { background: var(--danger); }
 
 video {
   display: block;
@@ -49,35 +74,19 @@ video:focus-visible { outline-offset: -3px; }
 .stage {
   position: relative;
   overflow: hidden;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-md);
   background: var(--video-bg);
 }
 
 .screen { position: relative; }
 
-/* Hors plein écran, le cadre garde toujours la même taille : 16:9 (1080p), la
-   moitié de la largeur de l'écran sur ordinateur (toute la largeur sur
-   téléphone), sans dépasser la hauteur de la fenêtre. Une vidéo d'autres
-   proportions y tient en entier, réduite (bandes noires). La largeur est
-   donnée au cadre : les commandes ont exactement la largeur de l'image. */
+/* Hors plein écran, le cadre garde toujours les mêmes proportions : 16:9, toute
+   la largeur de la carte, sans dépasser la hauteur de la fenêtre (en-tête, titre
+   du lecteur et marges déduits). Une vidéo d'autres proportions y tient en
+   entier, réduite (bandes noires). */
 .stage.video:not(.fullscreen) {
-  width: min(100%, calc((100vh - 17rem) * 16 / 9)); /* en-tête, barre du salon, titre du lecteur */
+  width: min(100%, calc((100vh - 12.5rem) * 16 / 9));
   margin-inline: auto;
-}
-
-@media (min-width: 1000px) {
-  /* Largeur du cadre : la moitié de l'écran (limitée par la hauteur de la fenêtre). */
-  :host { --frame-width: min(50vw, calc((100vh - 17rem) * 16 / 9)); }
-
-  .stage.video:not(.fullscreen) {
-    width: min(100%, var(--frame-width));
-  }
-
-  /* La carte du lecteur entoure le cadre au plus près (sa marge intérieure en plus). */
-  .player {
-    width: calc(var(--frame-width) + 2rem);
-    max-width: 100%;
-  }
 }
 
 .stage.video:not(.fullscreen) video {
@@ -106,6 +115,68 @@ video:focus-visible { outline-offset: -3px; }
   object-fit: contain;
 }
 
+/* --- Rien dans le lecteur : cadre sombre, trois étapes pour commencer -------- */
+.empty-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  width: min(100%, calc((100vh - 12.5rem) * 16 / 9));
+  min-height: 14rem;
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+  padding: var(--space-6);
+  color: var(--overlay-fg);
+  text-align: center;
+  background: var(--video-bg);
+  border-radius: var(--radius-md);
+}
+
+.empty-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  padding-left: 4px;
+  border: 2px solid var(--overlay-line);
+  border-radius: 50%;
+}
+
+.empty-text {
+  max-width: 34rem;
+  margin: 0;
+  font-size: 1rem;
+  color: var(--overlay-muted);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-small);
+  color: var(--overlay-muted);
+  background: var(--overlay-soft);
+  border-radius: var(--radius-md);
+}
+
+.step {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent-on-video);
+}
+
 /* --- Commandes (Media Chrome) -------------------------------------------------
    Par-dessus le bas de l'image, sur un dégradé ; couleurs reprises du thème. */
 .controls {
@@ -113,12 +184,16 @@ video:focus-visible { outline-offset: -3px; }
   --media-secondary-color: transparent;
   --media-icon-color: var(--overlay-fg);
   --media-control-background: transparent;
-  --media-control-hover-background: rgba(255, 255, 255, 0.12);
-  --media-range-track-background: rgba(255, 255, 255, 0.3);
-  --media-range-bar-color: var(--accent);
+  --media-control-hover-background: var(--overlay-hover);
+  --media-range-track-height: 4px;
+  --media-range-track-background: var(--overlay-line);
+  --media-range-bar-color: var(--accent-on-video);
+  --media-range-thumb-width: 14px;
+  --media-range-thumb-height: 14px;
   --media-range-thumb-background: var(--overlay-fg);
-  --media-time-range-buffered-color: rgba(255, 255, 255, 0.45);
-  --media-font-size: 0.95rem;
+  --media-time-range-buffered-color: var(--overlay-buffered);
+  --media-font-family: var(--font-mono);
+  --media-font-size: 0.8125rem;
   --media-button-icon-height: 1.5rem;
   --media-control-padding: 0.6rem;
   position: absolute;
@@ -127,9 +202,9 @@ video:focus-visible { outline-offset: -3px; }
   left: 0;
   display: flex;
   flex-direction: column;
-  padding: 2.5rem 0.5rem 0.25rem;
+  padding: 48px var(--space-4) 10px;
   color: var(--overlay-fg);
-  background: linear-gradient(transparent, var(--overlay-bg));
+  background: linear-gradient(to top, var(--overlay-bg), transparent);
   transition: opacity 0.3s ease;
 }
 
@@ -141,30 +216,52 @@ video:focus-visible { outline-offset: -3px; }
 .controls .bar {
   display: flex;
   align-items: center;
-  gap: 0.1rem;
+  gap: 2px;
   min-width: 0;
+}
+
+/* Bouton lecture / pause : cercle blanc, icône noire. */
+.controls .main {
+  --media-primary-color: var(--video-bg);
+  --media-icon-color: var(--video-bg);
+  --media-control-background: var(--overlay-fg);
+  --media-control-hover-background: var(--overlay-muted);
+  --media-control-padding: 0.6rem;
+  width: var(--tap);
+  height: var(--tap);
+  margin-right: var(--space-2);
+  border-radius: 50%;
+}
+
+.controls .bar > :not(.main, .spacer, media-time-display, media-volume-range) {
+  min-width: var(--tap);
+  min-height: var(--tap);
 }
 
 .controls .spacer { flex: 1; }
 
-.controls media-volume-range { width: 6rem; }
+.controls media-volume-range { width: 80px; }
 
-.controls media-time-display { padding-inline: 0.5rem; }
+.controls media-time-display {
+  padding-inline: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
 
 .chat-toggle {
   min-height: 2.5rem;
-  padding: 0.3rem 0.8rem;
+  padding: 0 var(--space-3);
   color: var(--overlay-fg);
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--overlay-border);
 }
 
-.chat-toggle[aria-pressed='true'] { background: rgba(255, 255, 255, 0.18); }
+.chat-toggle[aria-pressed='true'] { background: var(--overlay-hover); }
 
 /* Audio : pas d'image, les commandes forment une barre pleine. */
 .stage:not(.video) .controls {
   position: static;
-  padding-top: 0.5rem;
+  padding-top: var(--space-2);
+  background: var(--video-bg);
 }
 
 /* Lecture sans mouvement de souris depuis 3 s : commandes et curseur cachés
@@ -182,8 +279,7 @@ video:focus-visible { outline-offset: -3px; }
   min-width: 0;
 }
 
-/* Téléphone : commandes plus grandes pour le doigt ; en plein écran, la
-   discussion passe par-dessus la vidéo. */
+/* Téléphone : en plein écran, la discussion passe par-dessus la vidéo. */
 @media (max-width: 700px) {
   .stage app-chat {
     position: absolute;
@@ -195,12 +291,16 @@ video:focus-visible { outline-offset: -3px; }
   }
 }
 
+@media (max-width: 600px) {
+  .empty-stage { aspect-ratio: auto; padding: var(--space-5) var(--space-4); }
+  .steps { flex-direction: column; align-items: stretch; }
+}
+
 @media (max-width: 480px) {
   .controls { --media-control-padding: 0.5rem; padding: 1.25rem 0.25rem 0.1rem; }
   .controls media-volume-range { display: none; } /* le volume du téléphone suffit */
-  /* Cibles d'au moins 44 px pour le doigt. */
-  .controls .bar > :not(.spacer, media-time-display) { min-width: 2.75rem; min-height: 2.75rem; }
-  .controls media-time-display { padding-inline: 0.25rem; font-size: 0.8rem; }
+  .controls media-time-display { padding-inline: 0.25rem; font-size: 0.75rem; }
+  .controls .main { margin-right: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -225,7 +325,7 @@ video:focus-visible { outline-offset: -3px; }
 
 .chat-toast {
   padding: 0.45rem 0.8rem;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-md);
   color: var(--overlay-fg);
   background: var(--overlay-bg);
   font-size: 1rem;
@@ -240,78 +340,44 @@ video:focus-visible { outline-offset: -3px; }
   100% { opacity: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .chat-toast { animation: none; }
-}
-
+/* Média local : chacun choisit sa propre copie. */
 .local-pick {
-  margin: 0.75rem 0;
-  padding: 0.75rem 1rem;
-  border: 1px dashed var(--border);
-  border-radius: 0.5rem;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-small);
+  background: var(--page-bg);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-md);
 }
 
 .local-pick p { margin-top: 0; }
+.local-pick label { margin-bottom: 0; }
+.local-pick input[type='file'] { padding: 10px; }
 
-.local-pick input { display: block; margin-top: 0.25rem; }
+.gesture { width: 100%; min-height: 3rem; font-size: 1rem; }
 
-.gesture {
-  display: block;
-  width: 100%;
-  margin: 0.75rem 0;
-  padding: 1rem;
-  font-size: 1rem;
-}
+.player > .message { margin: 0; }
 
-.message {
-  margin: 0.75rem 0 0;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  font-size: 0.9rem;
-}
-
-.message.error {
-  background: var(--error-bg);
-  color: var(--error-fg);
-}
-
-.message.error button {
-  margin-left: 0.5rem;
-  padding: 0.3rem 0.7rem;
-}
-
-.message.loading {
-  background: var(--info-bg);
-  color: var(--info-fg);
-}
+.message.error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.message.error button { min-height: 2.25rem; }
 
 /* Partage direct : choix de la qualité (originale ou adaptée), propre à chaque spectateur. */
 .quality {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.5rem;
-  margin: 0 0 0.5rem;
-  font-size: 0.9rem;
+  gap: 4px;
 }
 
-.quality button {
-  min-height: 2.25rem;
-  padding: 0.3rem 0.8rem;
-  color: var(--text);
-  background: var(--soft-bg);
+.quality > span {
+  padding: 0 var(--space-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
-.quality button[aria-pressed='true'] {
-  color: white;
-  background: var(--accent);
-}
+.quality > button { flex: 0 1 auto; }
 
 .switch-quality {
-  display: block;
-  margin-top: 0.5rem;
-}
-
-@media (max-width: 600px) {
-  .quality button { min-height: 2.75rem; }
+  display: flex;
+  margin-top: var(--space-2);
 }

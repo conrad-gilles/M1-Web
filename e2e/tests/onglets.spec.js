@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createRoom, joinRoom, newPerson } from "./helpers.js";
+import { createRoom, joinRoom, newPerson, openRoomMenu } from "./helpers.js";
 
 /* Une session par navigateur : tous les onglets sont le même participant. */
 
@@ -10,6 +10,7 @@ test("un deuxième onglet est le même participant, avec ses droits d'hôte", as
   await secondTab.goto(`/rooms/${code}`);
 
   await expect(secondTab).toHaveURL(new RegExp(`/rooms/${code}$`));
+  await openRoomMenu(secondTab);
   await expect(secondTab.getByRole("button", { name: "Fermer le salon" })).toBeVisible();
   await expect(secondTab.locator(".participants li")).toHaveCount(1);
 });
@@ -21,6 +22,7 @@ test("l'hôte qui ferme puis rouvre son onglet garde ses droits", async ({ page,
   const reopened = await context.newPage();
   await reopened.goto(`/rooms/${code}`);
 
+  await openRoomMenu(reopened);
   await expect(reopened.getByRole("button", { name: "Fermer le salon" })).toBeVisible();
 });
 

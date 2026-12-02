@@ -24,7 +24,7 @@ async function syncFolder(page, folder) {
 }
 
 const playCard = (page, title) =>
-  page.locator(".media-card", { hasText: title }).locator(".media-actions button", { hasText: "▶" }).click();
+  page.locator(".tree-card .file-row", { hasText: title }).locator(".row.file").click();
 
 const readyVideo = (page) =>
   page.waitForFunction(() => (document.querySelector("app-sync-player video")?.readyState ?? 0) >= 1);
@@ -45,13 +45,13 @@ test("deux dossiers locaux de même nom : mêmes noms et mêmes durées synchron
 
   // Alex synchronise son dossier : les deux fichiers sont ajoutés au salon.
   expect(await syncFolder(page, alexFolder)).toContain("0 fichier(s) relié(s) au salon, 2 ajouté(s)");
-  await expect(sam.locator(".media-card", { hasText: "Dossier « Ma série »" })).toHaveCount(2);
+  await expect(sam.locator('.tree-card li[role="treeitem"]:has(> .row.branch:has-text("Ma série")) .file-row')).toHaveCount(2);
 
   // Sam choisit son dossier de même nom : ep01 relié, ep02 refusé (autre durée), bonus ajouté.
   const samResult = await syncFolder(sam, samFolder);
   expect(samResult).toContain("1 fichier(s) relié(s) au salon, 1 ajouté(s)");
   expect(samResult).toContain("non synchronisés : ep02.mp4");
-  await expect(page.locator(".media-card", { hasText: "Dossier « Ma série »" })).toHaveCount(3);
+  await expect(page.locator('.tree-card li[role="treeitem"]:has(> .row.branch:has-text("Ma série")) .file-row')).toHaveCount(3);
 
   // ep01 : chacun lit sa copie, synchronisée.
   await playCard(sam, "ep01.mp4");
@@ -81,8 +81,9 @@ test("envoyer un dossier entier, puis télécharger un de ses fichiers sous son 
   await expect(card.getByText(/Dossier « Ma série » : 2 fichier\(s\)/)).toContainText("stockage gratuit partagé");
   await expect(card.getByText("Dossier « Ma série » : 2 fichier(s) ajouté(s) au salon.")).toBeVisible();
 
-  const ep01 = page.locator(".media-card", { hasText: "ep01.mp4" });
-  await expect(ep01).toContainText("Dossier « Ma série »");
+  // Le fichier est rangé dans son dossier, dans l'arborescence.
+  const ep01 = page.locator('.tree-card li[role="treeitem"]:has(> .row.branch:has-text("Ma série")) .file-row', { hasText: "ep01.mp4" });
+  await expect(ep01).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent("download"), ep01.locator("button.download").click()]);
   expect(download.suggestedFilename()).toBe("ep01.mp4");
 });

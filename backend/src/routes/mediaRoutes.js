@@ -21,9 +21,10 @@ function folderName(value) {
 
 /**
  * Vérifie un média local (déclaré seul ou dans un dossier) et renvoie
- * `{ value }` prêt pour Media.create, ou `{ error }`.
+ * `{ value }` prêt pour Media.create, ou `{ error }`. Aussi utilisé par la
+ * bibliothèque perso (routes/libraryRoutes.js).
  */
-function localMedia(body) {
+export function localMedia(body) {
   const { title, duration, kind, originalName, mimeType, size } = body ?? {};
   if (typeof title !== "string" || !title.trim() || title.trim().length > 200) {
     return { error: "Titre requis (200 caractères maximum)" };
@@ -100,7 +101,8 @@ export function mediaRoutes({ storage }) {
       ]);
 
       // L'identifiant MongoDB (_id) devient `id`, plus simple côté frontend.
-      const publicItems = items.map(({ _id, __v, updatedAt, storageKey, roomId, ownerId, ownerName, ...media }) => ({
+      // libraryItemId : l'élément de bibliothèque d'un participant, jamais montré aux autres.
+      const publicItems = items.map(({ _id, __v, updatedAt, storageKey, roomId, ownerId, ownerName, libraryItemId, ...media }) => ({
         id: String(_id),
         ...media,
         // Médias créés avant l'option « fichier local » : ce sont des uploads.
@@ -430,7 +432,9 @@ export function mediaRoutes({ storage }) {
       }
 
       try {
-        if (media.storageKey) await storage.remove(media.storageKey); // rien à supprimer pour un média local
+        // Rien à supprimer pour un média local ; le fichier d'une bibliothèque
+        // perso lui appartient et reste (seule sa copie dans le salon disparaît).
+        if (media.storageKey && !media.libraryItemId) await storage.remove(media.storageKey);
       } catch (error) {
         // L'exception n'est volontairement pas ignorée : l'administrateur doit
         // voir ce fichier orphelin si sa suppression échoue.

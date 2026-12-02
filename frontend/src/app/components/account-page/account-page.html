@@ -1,0 +1,111 @@
+<section class="account">
+  <a class="back" [routerLink]="back().link"><app-icon name="arrowLeft" [size]="16" /> {{ back().label }}</a>
+
+  <div class="columns">
+    <article class="card form-card">
+      <span class="pill">{{ t('account.optional') }}</span>
+      <h1>{{ t('account.title') }}</h1>
+
+      @if (user(); as current) {
+        <!-- Déjà connecté (lien direct vers /account) : rien à saisir. -->
+        <p class="message success" role="status">{{ t('auth.alreadyIn', { name: current.displayName }) }}</p>
+        <a class="btn-link" routerLink="/library">{{ t('account.library') }} <app-icon name="arrowRight" [size]="16" /></a>
+      } @else {
+        <div class="segmented modes" role="tablist" [attr.aria-label]="t('account.title')">
+          <button type="button" role="tab" [attr.aria-selected]="mode() === 'signIn'" (click)="setMode('signIn')">
+            {{ t('account.signIn') }}
+          </button>
+          <button type="button" role="tab" [attr.aria-selected]="mode() === 'create'" (click)="setMode('create')">
+            {{ t('account.create') }}
+          </button>
+        </div>
+
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <label>
+            {{ t('account.username') }}
+            <input
+              formControlName="username"
+              autocomplete="username"
+              maxlength="30"
+              [attr.aria-invalid]="!!fieldError('username')"
+              [attr.aria-describedby]="mode() === 'create' ? 'account-username-help' : null"
+            />
+          </label>
+          @if (mode() === 'create') {
+            <small id="account-username-help" class="hint field-help">{{ t('auth.usernameHelp') }}</small>
+          }
+          @if (fieldError('username'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+
+          <label>
+            {{ t('account.password') }}
+            <span class="password">
+              <input
+                formControlName="password"
+                [type]="showPassword() ? 'text' : 'password'"
+                [attr.autocomplete]="mode() === 'create' ? 'new-password' : 'current-password'"
+                [attr.aria-invalid]="!!fieldError('password')"
+                [attr.aria-describedby]="mode() === 'create' ? 'account-password-help' : null"
+              />
+              <button
+                type="button"
+                class="btn-icon btn-ghost eye"
+                [attr.aria-label]="t('account.showPassword')"
+                [attr.aria-pressed]="showPassword()"
+                (click)="showPassword.set(!showPassword())"
+              >
+                <app-icon [name]="showPassword() ? 'eyeOff' : 'eye'" />
+              </button>
+            </span>
+          </label>
+          @if (mode() === 'create') {
+            <small id="account-password-help" class="hint field-help">{{ t('auth.passwordHelp') }}</small>
+          }
+          @if (fieldError('password'); as message) {
+            <p class="field-error" role="alert">{{ message }}</p>
+          }
+
+          @if (mode() === 'create') {
+            <label>
+              {{ t('auth.confirm') }}
+              <input
+                formControlName="confirm"
+                [type]="showPassword() ? 'text' : 'password'"
+                autocomplete="new-password"
+                [attr.aria-invalid]="!!fieldError('confirm') || mismatch()"
+              />
+            </label>
+            @if (fieldError('confirm'); as message) {
+              <p class="field-error" role="alert">{{ message }}</p>
+            } @else if (mismatch()) {
+              <p class="field-error" role="alert">{{ t('auth.mismatch') }}</p>
+            }
+            <p class="message info with-icon"><app-icon name="info" [size]="16" /><span>{{ t('account.noEmail') }}</span></p>
+          }
+          @if (error()) {
+            <p class="message error" role="alert">{{ server(error()) }}</p>
+          }
+
+          <button type="submit" class="btn-primary submit" [disabled]="pending()">
+            @if (pending()) {
+              {{ mode() === 'create' ? t('auth.registering') : t('auth.loggingIn') }}
+            } @else {
+              {{ mode() === 'create' ? t('account.createSubmit') : t('account.signIn') }}
+            }
+          </button>
+        </form>
+      }
+    </article>
+
+    <div class="benefits">
+      <h2>{{ t('account.benefitsTitle') }}</h2>
+      <ul>
+        <li><span class="icon-tile small" aria-hidden="true"><app-icon name="cloud" /></span>{{ t('account.benefit1') }}</li>
+        <li><span class="icon-tile small info" aria-hidden="true"><app-icon name="monitor" /></span>{{ t('account.benefit2') }}</li>
+        <li><span class="icon-tile small soft" aria-hidden="true"><app-icon name="plus" /></span>{{ t('account.benefit3') }}</li>
+      </ul>
+      <p class="note">{{ t('account.noAccountNeeded') }}</p>
+    </div>
+  </div>
+</section>

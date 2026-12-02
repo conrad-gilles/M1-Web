@@ -38,11 +38,11 @@ async function uploadVideo(page, file, title) {
   await card.getByRole("textbox", { name: "Titre" }).fill(title);
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(clip(file));
   // La conversion d'une vidéo réencodée peut prendre quelques secondes.
-  await expect(page.locator(".media-card", { hasText: title })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".tree-card .file-row", { hasText: title })).toBeVisible({ timeout: 60_000 });
 }
 
 async function play(person, title) {
-  await person.locator(".media-card", { hasText: title }).locator(".media-actions button", { hasText: "▶" }).click();
+  await person.locator(".tree-card .file-row", { hasText: title }).locator(".row.file").click();
 }
 
 test("une vidéo MP4 s'ouvre dans un lecteur <video> synchronisé, sans charger le convertisseur", async ({
@@ -55,7 +55,7 @@ test("une vidéo MP4 s'ouvre dans un lecteur <video> synchronisé, sans charger 
   await joinRoom(sam, code, "Sam");
 
   await uploadVideo(page, "clip.mp4", "Clip MP4");
-  await expect(sam.locator(".media-card", { hasText: "Clip MP4" })).toContainText("MP4");
+  await expect(sam.locator(".tree-card .file-row", { hasText: "Clip MP4" })).toContainText("MP4");
   await play(sam, "Clip MP4");
   await Promise.all([waitForPlayer(page), waitForPlayer(sam)]);
 
@@ -107,9 +107,9 @@ test("un MKV est converti en MP4 dans le navigateur, puis lu par les autres part
 
   // Seule la personne qui envoie le MKV télécharge le convertisseur.
   expect(downloads.some((url) => url.endsWith("ffmpeg-core.wasm"))).toBe(true);
-  const card = sam.locator(".media-card", { hasText: "Clip MKV" });
-  await expect(card).toContainText("clip.mp4");
-  await expect(card).toContainText("MP4");
+  const card = sam.locator(".tree-card .file-row", { hasText: "Clip MKV" });
+  // Converti : le fichier reçu par le serveur est un MP4.
+  await expect(card.locator(".meta")).toContainText("MP4");
 
   await play(sam, "Clip MKV");
   await Promise.all([waitForPlayer(page), waitForPlayer(sam)]);
@@ -124,7 +124,8 @@ test("un AVI dont les codecs ne sont pas lisibles est réencodé, puis lu", asyn
 
   await uploadVideo(page, "clip.avi", "Clip AVI");
 
-  await expect(page.locator(".media-card", { hasText: "Clip AVI" })).toContainText("clip.mp4");
+  // Réencodé : le fichier envoyé est un MP4.
+  await expect(page.locator(".tree-card .file-row", { hasText: "Clip AVI" }).locator(".meta")).toContainText("MP4");
   await play(page, "Clip AVI");
   await waitForPlayer(page);
   // Le navigateur sait décoder le résultat : dimensions et durée sont connues.

@@ -1,17 +1,15 @@
-import { Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { Media } from '../../shared/models/media.model';
 import { UploadState } from '../../shared/models/upload-state.model';
 import { MediaService } from '../../shared/services/media.service';
-import { P2pService } from '../../shared/p2p/p2p.service';
-import { P2pError } from '../../shared/p2p/p2p-transfer';
-import { RoomSessionService } from '../../shared/services/room-session.service';
-import { SyncService } from '../../shared/services/sync.service';
 import { VideoConverterService } from '../../shared/services/video-converter.service';
-import { formatDuration } from '../../shared/local-media/local-media';
 import { I18nService } from '../../shared/i18n/i18n.service';
+import { IconComponent } from '../../shared/icons/icon';
+import { formatSize } from '../../shared/ui/format';
+import { AuthService } from '../../shared/services/auth.service';
+import { LibraryService } from '../../shared/services/library.service';
+import { AccountTabComponent } from '../account-tab/account-tab';
 import { LocalMediaComponent } from '../local-media/local-media';
 import { P2pShareComponent } from '../p2p-share/p2p-share';
 import { readFolder } from '../../shared/local-media/local-folder';
@@ -52,55 +50,33 @@ const ACCEPTED_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.mp4', '.w
  */
 const LARGE_FILE_WARNING_SIZE = 1024 * 1024 * 1024;
 
-/** Durée d'affichage des notifications SnackBar, en millisecondes. */
-const SNACKBAR_DURATION = 5000;
+/** Onglets « Ajouter un média » ; « Mon compte » n'existe qu'avec un compte. */
+type AddTab = 'upload' | 'local' | 'p2p' | 'account';
 
-/** Upload, paginated list and deletion of the media files of a room. */
+/**
+ * Ajouter un média au salon : envoi (upload), fichier local, partage direct,
+ * et la médiathèque personnelle quand on a un compte. Les médias du salon
+ * sont affichés par l'arborescence (MediaTreeComponent).
+ */
 @Component({
   selector: 'app-media-library',
-  imports: [ReactiveFormsModule, LocalMediaComponent, P2pShareComponent],
+  imports: [ReactiveFormsModule, LocalMediaComponent, P2pShareComponent, AccountTabComponent, IconComponent],
   templateUrl: './media-library.html',
   styleUrl: './media-library.css',
 })
 export class MediaLibraryComponent {
   private readonly service = inject(MediaService);
-  private readonly p2p = inject(P2pService);
-  private readonly sync = inject(SyncService);
-  private readonly session = inject(RoomSessionService).session;
-  /** Téléchargement direct en préparation (identifiant du média). */
-  readonly p2pDownloading = signal<string | null>(null);
-  private readonly snackBar = inject(MatSnackBar);
   private readonly converter = inject(VideoConverterService);
+  private readonly library = inject(LibraryService);
+  /** Compte connecté : onglet « Mon compte » et case « Garder ». */
+  readonly user = inject(AuthService).user;
+  readonly signedIn = computed(() => this.user() !== null);
+  /** Envoi gardé aussi dans la bibliothèque perso (compte connecté seulement). */
+  readonly keep = new FormControl(false, { nonNullable: true });
+  private readonly accountTab = viewChild(AccountTabComponent);
   private readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;
   readonly server = this.i18n.server;
-
-  /** Média actuellement chargé dans le lecteur du salon, pour le mettre en évidence. */
-  readonly activeMediaId = input<string | null>(null);
-  /** Émis quand un participant choisit un média à lire. */
-  readonly selected = output<Media>();
-  /** Émis quand un média a été supprimé (ou n'existe plus). */
-  readonly removed = output<Media>();
-
-  // --- Bibliothèque paginée -------------------------------------------------
-  readonly medias = signal<Media[]>([]);
-  readonly page = signal(1);
-  readonly pages = signal(1);
-  readonly loading = signal(false);
-  readonly listError = signal('');
-
-  readonly isFirstPage = computed(() => this.page() <= 1);
-  readonly isLastPage = computed(() => this.page() >= this.pages());
-
-  // --- Filtre par titre (amélioration facultative) ------------------------
-  // Le backend n'expose aucun paramètre de recherche : le filtre ne porte donc
-  // que sur la page de pistes déjà chargée.
-  readonly filterText = signal('');
-  readonly visibleMedias = computed(() => {
-    const query = this.filterText().trim().toLowerCase();
-    if (!query) return this.medias();
-    return this.medias().filter((track) => track.title.toLowerCase().includes(query));
-  });
 
   // --- Formulaire d'upload ---------------------------------------------------
   readonly title = new FormControl('', { nonNullable: true });
@@ -128,13 +104,6 @@ export class MediaLibraryComponent {
     const state = this.uploadState();
     return state.status === 'success' ? this.t('upload.success', { title: state.title }) : '';
   });
-
-  // --- Suppression -----------------------------------------------------------
-  readonly deletingId = signal<string | null>(null);
-
-  constructor() {
-    this.load();
-  }
 
   choose(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -198,46 +167,6 @@ export class MediaLibraryComponent {
     return warnings.join(' ');
   }
 
-  // --- Bibliothèque paginée ------------------------------------------------
-
-  /**
-   * Flux : composant -> MediaService.list -> HttpClient.get -> GET
-   * /api/tracks?page=...&limit=... . À chaque appel, une nouvelle requête
-   * HTTP est envoyée avec la page demandée ; l'application ne récupère
-   * jamais toutes les pistes pour les découper localement.
-   */
-  load(): void {
-    this.loading.set(true);
-    this.listError.set('');
-
-    this.service.list(this.page()).subscribe({
-      next: (response) => {
-        // Après une suppression, la dernière page peut avoir disparu : on
-        // recule sur la dernière page qui existe encore (jamais en dessous de 1).
-        if (response.items.length === 0 && this.page() > 1) {
-          this.page.set(Math.max(1, response.pages));
-          this.load();
-          return;
-        }
-        console.debug('[MediaLibrary] Pistes chargées', response.items.length, 'page', response.page);
-        this.medias.set(response.items);
-        this.pages.set(response.pages);
-        this.loading.set(false);
-      },
-      error: (error: HttpErrorResponse) => {
-        console.error('[MediaLibrary] Chargement impossible', error.status);
-        this.listError.set(this.extractErrorMessage(error, this.t('library.loadFailed')));
-        this.loading.set(false);
-      },
-    });
-  }
-
-  go(page: number): void {
-    if (page < 1 || page > this.pages() || page === this.page()) return;
-    this.page.set(page);
-    this.load();
-  }
-
   // --- Upload ----------------------------------------------------------
 
   /**
@@ -289,6 +218,10 @@ export class MediaLibraryComponent {
 
   private send(file: File, title: string): void {
     this.uploadState.set({ status: 'uploading', percent: 0 });
+    if (this.keep.value && this.user()) {
+      this.sendToLibrary(file, title);
+      return;
+    }
 
     this.service.upload(file, title).subscribe({
       next: (event) => {
@@ -308,10 +241,8 @@ export class MediaLibraryComponent {
         // `file = undefined` ne vide pas le champ natif : on le réinitialise aussi.
         const input = this.fileInput()?.nativeElement;
         if (input) input.value = '';
+        // L'arborescence se met à jour d'elle-même (événement « media:changed »).
         this.uploadState.set({ status: 'success', title: track.title });
-        // Recharge la première page pour voir immédiatement le nouveau morceau.
-        this.page.set(1);
-        this.load();
       },
       error: (error: HttpErrorResponse) => {
         console.error('[MediaLibrary] Envoi impossible', error.status);
@@ -323,6 +254,44 @@ export class MediaLibraryComponent {
       },
     });
   }
+  /**
+   * « Garder aussi dans ma bibliothèque » : le fichier va dans la bibliothèque
+   * du compte, puis il est ajouté au salon sans être renvoyé. Supprimer le
+   * salon ne le supprimera pas.
+   */
+  private sendToLibrary(file: File, title: string): void {
+    const failed = (error: HttpErrorResponse) => {
+      console.error('[MediaLibrary] Envoi dans la bibliothèque impossible', error.status);
+      this.title.enable();
+      this.uploadState.set({ status: 'error', message: this.extractErrorMessage(error, this.t('upload.failed')) });
+    };
+    this.library.upload(file, title).subscribe({
+      next: (event) => {
+        if (event.type === HttpEventType.UploadProgress) {
+          const percent = event.total ? Math.round((100 * event.loaded) / event.total) : null;
+          this.uploadState.set({ status: 'uploading', percent });
+          return;
+        }
+        if (event.type !== HttpEventType.Response || !event.body) return;
+        this.library.addToRoom(event.body.id).subscribe({
+          next: (media) => {
+            console.debug('[MediaLibrary] Gardé dans la bibliothèque et ajouté au salon', media.id);
+            this.title.enable();
+            this.title.setValue('');
+            this.file = undefined;
+            this.fileWarning.set('');
+            const input = this.fileInput()?.nativeElement;
+            if (input) input.value = '';
+            this.uploadState.set({ status: 'success', title: media.title });
+            this.accountTab()?.load(); // l'onglet « Mon compte » montre le nouvel élément
+          },
+          error: failed,
+        });
+      },
+      error: failed,
+    });
+  }
+
 
   // --- Envoi d'un dossier entier ------------------------------------------------
 
@@ -393,8 +362,6 @@ export class MediaLibraryComponent {
       this.folderPlan.set(null);
       const input = this.folderInput()?.nativeElement;
       if (input) input.value = '';
-      this.page.set(1);
-      this.load();
     }
   }
 
@@ -414,169 +381,21 @@ export class MediaLibraryComponent {
     );
   }
 
-  // --- Téléchargement -------------------------------------------------------------
-
-  /**
-   * Télécharge un média envoyé sous son nom d'origine. Avec Backblaze B2,
-   * chaque téléchargement compte dans le quota gratuit de 1 Go par jour.
-   */
-  /** Participant dont l'appareil a ce fichier : celui qui le partage en direct, ou qui a ajouté ce fichier local. */
-  private ownerOf(track: Media): { id: string; name: string } | null {
-    if (track.source === 'p2p') return track.owner;
-    if (track.source === 'local') return track.addedBy ?? null;
-    return null;
-  }
-
-  ownerName(track: Media): string {
-    return this.ownerOf(track)?.name ?? '';
-  }
-
-  /** Fichier d'un autre participant connecté : téléchargeable directement depuis son appareil. */
-  canP2pDownload(track: Media): boolean {
-    const owner = this.ownerOf(track);
-    return (
-      owner !== null &&
-      owner.id !== this.session()?.participant.id &&
-      this.sync.participants().some((participant) => participant.id === owner.id)
-    );
-  }
-
-  /**
-   * Téléchargement direct (P2P) : le fichier vient de l'appareil de l'autre
-   * participant, sans passer par le serveur ni par le stockage (aucun quota).
-   */
-  async p2pDownload(track: Media): Promise<void> {
-    if (this.p2pDownloading()) return;
-    const name = this.ownerName(track);
-    this.p2pDownloading.set(track.id);
-    try {
-      await this.p2p.download(track);
-      this.notify(this.t('library.p2pDownloadStarted', { title: track.title, name }));
-    } catch (error) {
-      const code = error instanceof P2pError ? error.code : 'failed';
-      console.warn('[MediaLibrary] Téléchargement direct impossible', code);
-      const key =
-        code === 'offline' ? 'player.p2pOffline' : code === 'not-shared' ? 'library.p2pDownloadNotShared' : 'player.p2pFailed';
-      this.notify(this.t(key, { name }));
-    } finally {
-      this.p2pDownloading.set(null);
-    }
-  }
-
-  download(track: Media): void {
-    this.service.downloadUrl(track.id).subscribe({
-      next: ({ url }) => {
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = track.originalName.split('/').pop() || track.title;
-        link.rel = 'noopener';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      },
-      error: (error: HttpErrorResponse) => {
-        console.error('[MediaLibrary] Téléchargement impossible', error.status);
-        this.notify(this.extractErrorMessage(error, this.t('library.downloadFailed')));
-      },
-    });
-  }
-
   // --- Onglets « ajouter un média » ------------------------------------------------
-  readonly tabs = [
-    { id: 'upload', label: 'library.tabUpload' },
-    { id: 'local', label: 'library.tabLocal' },
-    { id: 'p2p', label: 'library.tabP2p' },
-  ] as const;
-  readonly tab = signal<(typeof this.tabs)[number]['id']>('upload');
-
-  /** Un média local vient d'être ajouté : il apparaît en tête de la première page. */
-  onLocalDeclared(): void {
-    this.page.set(1);
-    this.load();
-  }
-
-  formatDuration = formatDuration;
-
-  // --- Lecture -----------------------------------------------------------
-
-  /**
-   * La bibliothèque ne lit rien elle-même : elle signale le média choisi à la
-   * page du salon, qui pilote le lecteur.
-   */
-  choosePlayback(media: Media): void {
-    console.debug('[MediaLibrary] Média choisi pour la lecture', media.id);
-    this.selected.emit(media);
-  }
-
-  // --- Suppression ---------------------------------------------------------
-
-  /**
-   * Flux : bouton Supprimer -> confirmation -> MediaService.remove ->
-   * HttpClient.delete -> DELETE /api/tracks/:id -> 204 -> SnackBar + rechargement.
-   *
-   * Tous les participants peuvent supprimer un média du salon. Le backend
-   * renvoie 404 quand le média n'existe plus (supprimé entre-temps par un
-   * autre participant) : la ligne affichée est alors obsolète, donc on
-   * prévient l'utilisateur et on recharge la liste.
-   */
-  remove(track: Media): void {
-    // Empêche les doubles clics pendant qu'une suppression est en cours.
-    if (this.deletingId()) return;
-    if (!confirm(this.t('library.confirmDelete', { title: track.title }))) return;
-
-    this.deletingId.set(track.id);
-
-    this.service.remove(track.id).subscribe({
-      next: () => {
-        console.debug('[MediaLibrary] Piste supprimée', track.id);
-        this.deletingId.set(null);
-        this.removed.emit(track);
-        this.notify(this.t('library.deleted', { title: track.title }));
-        this.load();
-      },
-      error: (error: HttpErrorResponse) => {
-        console.error('[MediaLibrary] Suppression impossible', error.status);
-        this.deletingId.set(null);
-        if (error.status === 404) {
-          this.removed.emit(track);
-          this.notify(this.t('library.gone'));
-          this.load();
-          return;
-        }
-        this.notify(this.extractErrorMessage(error, this.t('library.deleteFailed')));
-      },
-    });
-  }
-
-  private notify(message: string): void {
-    // Un message du serveur (en français) est traduit ; les autres le sont déjà.
-    this.snackBar.open(this.server(message), 'OK', { duration: SNACKBAR_DURATION });
-  }
+  readonly tabs = computed(() => [
+    { id: 'upload' as const, label: 'library.tabUpload' as const },
+    { id: 'local' as const, label: 'library.tabLocal' as const },
+    { id: 'p2p' as const, label: 'library.tabP2p' as const },
+    ...(this.signedIn() ? [{ id: 'account' as const, label: 'library.tabAccount' as const }] : []),
+  ]);
+  readonly tab = signal<AddTab>('upload');
+  /** Onglet affiché : « Mon compte » disparaît à la déconnexion. */
+  readonly activeTab = computed<AddTab>(() => (this.tab() === 'account' && !this.signedIn() ? 'upload' : this.tab()));
 
   // --- Formatage pour l'affichage ----------------------------------------
 
   formatSize(bytes: number): string {
-    if (bytes < 1024) return this.t('size.bytes', { n: bytes });
-    const units = this.t('size.units').split(',');
-    let value = bytes / 1024;
-    let unitIndex = 0;
-    while (value >= 1024 && unitIndex < units.length - 1) {
-      value /= 1024;
-      unitIndex += 1;
-    }
-    return `${value.toFixed(1)} ${units[unitIndex]}`;
-  }
-
-  formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(this.i18n.locale(), {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
-  }
-
-  formatMimeType(mimeType: string): string {
-    return mimeType.replace(/^(audio|video)\//, '').toUpperCase();
+    return formatSize(bytes, this.t);
   }
 
   private extractErrorMessage(error: HttpErrorResponse, fallback: string): string {

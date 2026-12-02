@@ -1,0 +1,57 @@
+<section class="pane account-pane">
+  <p class="hint">{{ t('library.mineLead') }}</p>
+
+  <label class="search-field">
+    <span class="visually-hidden">{{ t('library.searchMine') }}</span>
+    <app-icon class="search-icon" name="search" [size]="16" />
+    <input type="search" class="search" [placeholder]="t('library.searchMine')" (input)="onSearch($event)" />
+  </label>
+
+  @if (error()) {
+    <p class="message error" role="alert">{{ server(error()) }}</p>
+  }
+  @if (message(); as note) {
+    <p [class]="'message ' + note.kind" [attr.role]="note.kind === 'error' ? 'alert' : 'status'">{{ server(note.text) }}</p>
+  }
+
+  <ul class="items" [attr.aria-busy]="loading()">
+    @for (item of items(); track item.id) {
+      <li class="item">
+        <span class="icon-tile small" [class.info]="item.source === 'local'" aria-hidden="true">
+          <app-icon [name]="item.source === 'upload' ? 'cloud' : 'monitor'" />
+        </span>
+        <span class="item-text">
+          <b>{{ item.title }}</b>
+          <small>{{ meta(item) }}</small>
+        </span>
+        @if (inRoom().has(item.id)) {
+          <span class="in-room"><app-icon name="check" [size]="16" /> {{ t('library.inRoom') }}</span>
+        } @else {
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="addingId() !== null"
+            [attr.aria-label]="t('mylib.addLabel', { title: item.title })"
+            (click)="add(item)"
+          >
+            <app-icon name="plus" [size]="16" /> {{ addingId() === item.id ? t('mylib.adding') : t('library.add') }}
+          </button>
+        }
+      </li>
+    } @empty {
+      @if (!loading()) {
+        <li class="empty">{{ query() ? t('mylib.noResult', { query: query() }) : t('library.noneMine') }}</li>
+      }
+    }
+  </ul>
+
+  @if (pages() > 1) {
+    <nav class="pager" [attr.aria-label]="t('library.pager')">
+      <button type="button" class="btn-outline" (click)="go(page() - 1)" [disabled]="page() <= 1">{{ t('library.previous') }}</button>
+      <span>{{ t('library.page', { page: page(), pages: pages() }) }}</span>
+      <button type="button" class="btn-outline" (click)="go(page() + 1)" [disabled]="page() >= pages()">{{ t('library.next') }}</button>
+    </nav>
+  }
+
+  <a class="manage" routerLink="/library">{{ t('library.manage') }} <app-icon name="arrowRight" [size]="16" /></a>
+</section>

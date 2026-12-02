@@ -4,8 +4,9 @@ import { createRoom, openTab, uploadCard, uploadSong } from "./helpers.js";
 
 /*
  * Disposition du salon sur ordinateur : lecteur et discussion côte à côte dans
- * le premier écran, le cadre de la vidéo de taille fixe en 16:9 (une vidéo d'autres
- * proportions y tient, réduite), l'ajout de média et la liste dessous (la page défile).
+ * le premier écran, le cadre de la vidéo en 16:9 (une vidéo d'autres proportions
+ * y tient, réduite) ; dessous, l'ajout de média et les fichiers par participant,
+ * moitié-moitié (la page défile).
  */
 const CLIP = path.resolve(import.meta.dirname, "../fixtures/clip.mp4");
 
@@ -29,7 +30,6 @@ const layout = (page) =>
       chat: box("app-chat .chat"),
       tree: box("app-media-tree .tree-card"),
       add: box(".add-panel"),
-      list: box(".list-panel"),
     };
   });
 
@@ -43,7 +43,7 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await createRoom(page, "Alex");
     await uploadCard(page).locator('input[type="file"]:not([webkitdirectory])').setInputFiles(CLIP);
-    await page.locator(".media-card", { hasText: "clip" }).locator(".media-actions button", { hasText: "▶" }).click();
+    await page.locator(".tree-card .file-row", { hasText: "clip" }).locator(".row.file").click();
     await page.waitForFunction(() => (document.querySelector("app-sync-player video")?.readyState ?? 0) >= 1);
     await page.evaluate(() => window.scrollTo(0, 0));
 
@@ -55,20 +55,22 @@ for (const viewport of [
     }
     expect(zones.chat.left).toBeGreaterThanOrEqual(zones.player.right - 1);
     expect(Math.abs(zones.chat.height - zones.player.height)).toBeLessThanOrEqual(2);
-    // Trois cases sur la rangée : lecteur (la moitié), discussion et fichiers (un quart chacune).
-    expect(zones.tree.left).toBeGreaterThanOrEqual(zones.chat.right - 1);
-    expect(Math.abs(zones.tree.height - zones.player.height)).toBeLessThanOrEqual(2);
-    expect(Math.abs(zones.tree.width - zones.chat.width)).toBeLessThanOrEqual(2);
-    expect(zones.tree.right).toBeLessThanOrEqual(zones.viewport.width);
+    // Discussion de 380 px à droite ; le lecteur prend le reste de la largeur.
+    expect(Math.abs(zones.chat.width - 380)).toBeLessThanOrEqual(2);
+    expect(zones.player.width).toBeGreaterThan(zones.viewport.width / 2);
     // Cadre de taille fixe, en 16:9 (1080p), quelles que soient les proportions de
     // la vidéo (le clip de test est en 4:3 : il tient dedans, réduit).
     expect(zones.videoRatio).not.toBeCloseTo(16 / 9, 1);
     expect(Math.abs(zones.stage.width / zones.stage.height - 16 / 9)).toBeLessThan(0.02);
-    // La moitié de la largeur de l'écran.
-    expect(Math.abs(zones.stage.width - zones.viewport.width / 2)).toBeLessThanOrEqual(10); // 50vw, barre de défilement comprise
-    // Ajout et liste dessous, côte à côte ; pas de défilement horizontal.
+    // Le cadre tient dans la carte du lecteur.
+    expect(zones.stage.left).toBeGreaterThanOrEqual(zones.player.left);
+    expect(zones.stage.right).toBeLessThanOrEqual(zones.player.right);
+    // Ajout et fichiers dessous, côte à côte, à parts égales ; pas de défilement horizontal.
     expect(zones.add.top).toBeGreaterThanOrEqual(zones.player.bottom - 1);
-    expect(zones.list.left).toBeGreaterThanOrEqual(zones.add.right - 1);
+    expect(zones.tree.top).toBeGreaterThanOrEqual(zones.chat.bottom - 1);
+    expect(zones.tree.left).toBeGreaterThanOrEqual(zones.add.right - 1);
+    expect(Math.abs(zones.tree.width - zones.add.width)).toBeLessThanOrEqual(2);
+    expect(zones.tree.right).toBeLessThanOrEqual(zones.viewport.width);
     expect(zones.scroll.width).toBeLessThanOrEqual(zones.viewport.width);
 
     // Les commandes essentielles du premier écran, puis l'ajout de média en défilant.
@@ -103,7 +105,7 @@ test("ordinateur : avec un audio, la discussion garde 22rem de haut", async ({ p
   await page.setViewportSize({ width: 1440, height: 820 });
   await createRoom(page, "Alex");
   await uploadSong(page, "Morceau");
-  await page.locator(".media-actions button", { hasText: "▶" }).first().click();
+  await page.locator(".tree-card .row.file").first().click();
   await expect(page.locator("app-sync-player .controls")).toBeVisible();
 
   const zones = await layout(page);

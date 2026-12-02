@@ -26,8 +26,8 @@ async function roomWithVideo(page, browser) {
   const card = uploadCard(page);
   await card.getByRole("textbox", { name: "Titre" }).fill("Clip");
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(CLIP);
-  await expect(sam.locator(".media-card", { hasText: "Clip" })).toBeVisible();
-  await sam.locator(".media-card", { hasText: "Clip" }).locator(".media-actions button", { hasText: "▶" }).click();
+  await expect(sam.locator(".tree-card .file-row", { hasText: "Clip" })).toBeVisible();
+  await sam.locator(".tree-card .file-row", { hasText: "Clip" }).locator(".row.file").click();
   await Promise.all([waitForPlayer(page), waitForPlayer(sam)]);
   // Le média choisi démarre tout seul, dès que les deux l'ont chargé.
   await waitForPlaying(page, sam);

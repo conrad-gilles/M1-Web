@@ -5,49 +5,178 @@
   min-height: 100dvh;
 }
 
-/* Choix de la langue : FR / EN, la langue active est mise en avant. */
-.language {
+/* En-tête clair : logo, (dans un salon) la barre du salon, puis le menu. */
+header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  min-height: 64px;
+  padding: 10px var(--space-6);
+  color: var(--text);
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
   display: inline-flex;
-  gap: 0.25rem;
-  margin-left: 0.75rem;
-  vertical-align: middle;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  color: var(--text);
+  text-decoration: none;
 }
 
-.language button {
-  padding: 0.2rem 0.55rem;
-  font-size: 0.8rem;
-  opacity: 0.65;
-}
-
-.language button[aria-pressed='true'] {
-  opacity: 1;
+.brand b {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.theme-toggle {
-  margin-left: 0.5rem;
-  padding: 0.2rem 0.6rem;
-  font-size: 1rem;
-  line-height: 1;
-  vertical-align: middle;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.5);
+.logo {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--accent-fg);
+  background: var(--accent);
+  border-radius: 9px;
 }
 
-/* Téléphones : en-tête sur une seule ligne. Le lien vers le salon est retiré
-   (le code est affiché dans la barre du salon, l'accueil propose d'y revenir). */
-@media (max-width: 600px) {
-  .room-link { display: none; }
-  .language { margin-left: 0.25rem; }
-  .theme-toggle { margin-left: 0.25rem; }
+nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
 }
 
-/* Dans un salon, la barre du salon occupe l'en-tête (le menu reste à droite). */
-header.room { flex-wrap: wrap; gap: 0.5rem 1rem; }
-/* La barre du salon prend la place qui reste et passe à la ligne en elle-même :
-   le menu reste à droite, sur la première ligne. */
+/* Dans un salon : un trait sépare la barre du salon du menu. */
+header.room nav {
+  margin-left: 0;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--border);
+}
+
+nav > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+
+nav > a:hover { background: var(--soft-bg); }
+
+/* FR / EN : contrôle segmenté, la langue active sur une pastille. */
+.language {
+  padding: 3px;
+  border-radius: var(--radius);
+}
+
+.language > button {
+  min-height: 38px;
+  padding: 0 10px;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  border-radius: 7px;
+}
+
+.theme-toggle,
+.accent-toggle {
+  color: var(--text);
+  border-color: var(--border);
+}
+
+/* Pastille de la couleur d'accent en cours, sur l'icône palette. */
+.accent-toggle { position: relative; }
+.accent-dot {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  border: 2px solid var(--header-bg);
+  border-radius: 50%;
+  box-sizing: content-box;
+}
+
+/* Compte : lien discret (déconnecté) ou menu (connecté). */
+nav > a.sign-in {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.account-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 4px 10px 4px 4px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.account-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-weight: 700;
+  color: var(--accent-fg);
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.account-menu[open] > summary app-icon { transform: rotate(180deg); }
+
+/* Barre du salon : la place qui reste, entre le logo et le menu. */
 header.room .slot { flex: 1 1 0; min-width: 0; }
 
+/* Écran moyen : la barre du salon passe sur sa propre ligne. */
 @media (max-width: 1000px) {
+  header.room { flex-wrap: wrap; }
+  header.room nav { margin-left: auto; }
   header.room .slot { flex-basis: 100%; order: 1; }
+}
+
+/* Téléphones : en-tête compact et collé en haut ; le lien du salon est retiré
+   (le code est dans la barre du salon, l'accueil propose d'y revenir). */
+@media (max-width: 600px) {
+  header {
+    position: sticky;
+    top: 0;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    min-height: 56px;
+    padding: var(--space-2) var(--space-3);
+  }
+  .brand b { font-size: 1rem; }
+  .room-link,
+  .home-link,
+  .account-name { display: none; }
+  nav { gap: 4px; }
+  header.room nav { padding-left: 0; border-left: 0; }
+  header.room .slot { flex-basis: 100%; }
+  /* Lien « Se connecter » : l'icône seule à l'écran, le texte reste lu. */
+  nav > a.sign-in { justify-content: center; width: var(--tap); padding: 0; }
+  nav > a.sign-in .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .brand b { display: none; }
+}
+
+/* Très petits écrans (320 px) connectés : la pastille seule ouvre le menu du compte. */
+@media (max-width: 360px) {
+  .account-menu > summary { padding: 4px; }
+  .account-menu > summary app-icon { display: none; }
 }

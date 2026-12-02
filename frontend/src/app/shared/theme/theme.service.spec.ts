@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ThemeService } from './theme.service';
 
 const STORAGE_KEY = 'sharing_platform_theme';
+const ACCENT_KEY = 'sharing_platform_accent';
 
 describe('ThemeService', () => {
   const systemPrefersDark = (dark: boolean) =>
@@ -15,7 +16,9 @@ describe('ThemeService', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(ACCENT_KEY);
     delete document.documentElement.dataset['theme'];
+    delete document.documentElement.dataset['accent'];
   });
 
   const create = () => {
@@ -51,5 +54,24 @@ describe('ThemeService', () => {
     systemPrefersDark(true);
 
     expect(create().theme()).toBe('light');
+  });
+  it('accent : vert par défaut, puis une autre couleur au hasard, retenue', () => {
+    const theme = create();
+    expect(theme.accent()).toBe('green');
+    expect(document.documentElement.dataset['accent']).toBe('green');
+
+    // Le hasard choisit parmi les cinq autres couleurs, jamais la couleur actuelle.
+    expect(theme.randomAccent(() => 0)).toBe('blue');
+    expect(theme.randomAccent(() => 0)).toBe('green');
+    expect(theme.randomAccent(() => 0.999)).toBe('cyan');
+    expect(document.documentElement.dataset['accent']).toBe('cyan');
+    expect(localStorage.getItem(ACCENT_KEY)).toBe('cyan');
+
+    expect(create().accent()).toBe('cyan'); // rechargement : le choix est retrouvé
+  });
+
+  it('accent inconnu dans le stockage : retour au vert', () => {
+    localStorage.setItem(ACCENT_KEY, 'fuchsia');
+    expect(create().accent()).toBe('green');
   });
 });

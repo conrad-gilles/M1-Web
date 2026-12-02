@@ -17,11 +17,7 @@ import { RoomPageComponent } from './room-page';
 
 /** Remplace la bibliothèque : ses requêtes HTTP sont testées dans son propre spec. */
 @Component({ selector: 'app-media-library', template: '' })
-class MediaLibraryStubComponent {
-  readonly activeMediaId = input<string | null>(null);
-  readonly selected = output<Media>();
-  readonly removed = output<Media>();
-}
+class MediaLibraryStubComponent {}
 
 /** Remplace l'arborescence des fichiers, testée dans son propre spec. */
 @Component({ selector: 'app-media-tree', template: '' })
@@ -128,10 +124,11 @@ describe('RoomPageComponent', () => {
     create();
 
     expect(element().querySelector('.code')?.textContent).toContain('K7P2QX');
-    const names = Array.from(element().querySelectorAll('.participants li')).map((li) => li.textContent?.trim());
-    expect(names[0]).toContain('Alex');
-    expect(names[0]).toContain('vous');
-    expect(names[1]).toBe('Sam');
+    const items = Array.from(element().querySelectorAll('.participants li'));
+    expect(items.map((li) => li.querySelector('.name')?.textContent)).toEqual(['Alex', 'Sam']);
+    expect(items[0].querySelector('.you')?.textContent).toBe('(vous)');
+    expect(items[1].querySelector('.you')).toBeNull();
+    expect(items[0].querySelector('.avatar')?.textContent).toBe('A');
     expect(component.shareUrl()).toBe(`${location.origin}/rooms/K7P2QX`);
   });
 
@@ -163,7 +160,19 @@ describe('RoomPageComponent', () => {
     create();
 
     const labels = Array.from(element().querySelectorAll('.actions button')).map((b) => b.textContent?.trim());
-    expect(labels).toEqual(['Copier le lien', 'Quitter']);
+    // « Quitter » est aussi dans le menu, pour les téléphones.
+    expect(labels).toEqual(['Copier le lien', 'Quitter', 'Quitter']);
+    expect(element().querySelector('details.more')?.classList.contains('guest')).toBe(true);
+  });
+
+  it("l'hôte trouve « Changer le code » et « Fermer le salon » dans le menu du salon", () => {
+    create({ host: true });
+
+    const more = element().querySelector<HTMLDetailsElement>('details.more')!;
+    expect(more.classList.contains('guest')).toBe(false);
+    expect(more.querySelector('summary')?.getAttribute('aria-label')).toBe('Options du salon');
+    const labels = Array.from(more.querySelectorAll('.menu-panel button')).map((b) => b.textContent?.trim());
+    expect(labels).toEqual(['Quitter', 'Changer le code', 'Fermer le salon']);
   });
 
   it("l'hôte peut changer le code : l'URL de la page suit", () => {
@@ -300,7 +309,7 @@ describe('RoomPageComponent', () => {
       create();
 
       goOnline([{ id: 'p1', name: 'Alex' }]);
-      expect(element().querySelector('.participants h2')?.textContent).toContain('Participants connectés (1)');
+      expect(element().querySelector('.participants h2')?.textContent).toContain('Connectés (1)');
 
       socket.receive('room:participants', [
         { id: 'p1', name: 'Alex' },
@@ -308,8 +317,24 @@ describe('RoomPageComponent', () => {
       ]);
       fixture.detectChanges();
 
-      const names = Array.from(element().querySelectorAll('.participants li')).map((li) => li.textContent?.trim());
+      const names = Array.from(element().querySelectorAll('.participants .name')).map((name) => name.textContent);
       expect(names[1]).toBe('Lou');
+    });
+
+    it('badge ✓ pour les participants entrés avec un compte, avec un libellé lisible', () => {
+      create();
+      goOnline([
+        { id: 'p1', name: 'Alex', account: false },
+        { id: 'p3', name: 'Lou', account: true },
+      ]);
+
+      const items = Array.from(element().querySelectorAll('.participants li'));
+      expect(items[0].querySelector('.account-mark')).toBeNull();
+      const mark = items[1].querySelector('.account-mark')!;
+      expect(mark.querySelector('app-icon')?.getAttribute('data-icon')).toBe('check');
+      expect(mark.getAttribute('role')).toBe('img');
+      expect(mark.getAttribute('aria-label')).toBe('a un compte');
+      expect(mark.getAttribute('title')).toBe('a un compte');
     });
 
     it('choisir un média le charge pour tout le salon, sans toucher au lecteur local', () => {

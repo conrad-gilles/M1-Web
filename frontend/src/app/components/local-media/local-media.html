@@ -1,11 +1,16 @@
 <section class="pane">
-  <h2>{{ t('local.title') }}</h2>
   <p class="hint">{{ t('local.hint') }}</p>
 
-  <label>{{ t('upload.titleField') }}<input [formControl]="title" /></label>
-  <p class="hint">{{ t('local.autoStart') }}</p>
   <label>
-    {{ t('local.file') }}
+    <span>{{ t('upload.titleField') }} <span class="optional">{{ t('upload.optional') }}</span></span>
+    <input [formControl]="title" />
+  </label>
+  <p class="hint">{{ t('local.autoStart') }}</p>
+  <label class="dropzone">
+    <span class="icon-tile info" aria-hidden="true"><app-icon name="monitor" [size]="22" /></span>
+    <b>{{ t('local.file') }}</b>
+    <span class="dz-hint">{{ t('upload.drop') }}</span>
+    <small class="dz-formats">{{ t('upload.formats') }}</small>
     <input
       #localInput
       type="file"
@@ -40,12 +45,16 @@
     <p class="message success" role="status">{{ success() }}</p>
   }
 
-  <h3>{{ t('local.folderTitle') }}</h3>
-  <p class="hint">{{ t('local.folderHint') }}</p>
-  <label>
-    {{ t('local.folderInput') }}
+  <label class="folder-pick">
+    <span class="icon-tile small soft" aria-hidden="true"><app-icon name="folder" /></span>
+    <span class="text">
+      <b>{{ t('local.folderTitle') }}</b>
+      <small>{{ t('local.folderInput') }}</small>
+    </span>
+    <span class="choose" aria-hidden="true">{{ t('upload.choose') }}</span>
     <input type="file" webkitdirectory multiple [disabled]="folderBusy()" (change)="chooseFolder($event)" />
   </label>
+  <p class="hint">{{ t('local.folderHint') }}</p>
   @if (folderProgress(); as progress) {
     <p class="message loading" role="status">{{ t('local.folderReading', progress) }}</p>
     <progress [attr.value]="progress.done" [attr.max]="progress.total"></progress>

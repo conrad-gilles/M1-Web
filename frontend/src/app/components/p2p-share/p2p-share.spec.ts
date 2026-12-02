@@ -46,8 +46,9 @@ describe('P2pShareComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('carte distincte, qui explique le partage direct et ses limites', () => {
-    expect(root().querySelector('h2')?.textContent).toBe('Partager en direct (P2P)');
+  it('explique le partage direct et ses limites (avertissement permanent)', () => {
+    expect(root().querySelector('.message.warning.note')?.textContent).toContain('débit d’envoi');
+    expect(root().querySelector('label.dropzone input[type="file"]:not([webkitdirectory])')).not.toBeNull();
     expect(root().textContent).toContain('Gardez cette page ouverte');
     expect(root().textContent).toContain('débit d’envoi pour chaque spectateur');
     expect(root().textContent).toContain('la connexion directe est impossible');

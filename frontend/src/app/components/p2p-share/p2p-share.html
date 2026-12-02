@@ -1,12 +1,17 @@
 <section class="pane">
-  <h2>{{ t('p2p.title') }}</h2>
   <p class="hint">{{ t('p2p.hint') }}</p>
-  <p class="hint note" role="note">{{ t('p2p.warning') }}</p>
+  <p class="message warning with-icon note" role="note"><app-icon name="warning" [size]="16" /><span>{{ t('p2p.warning') }}</span></p>
 
-  <label>{{ t('upload.titleField') }}<input [formControl]="title" /></label>
-  <p class="hint">{{ t('p2p.autoStart') }}</p>
   <label>
-    {{ t('p2p.file') }}
+    <span>{{ t('upload.titleField') }} <span class="optional">{{ t('upload.optional') }}</span></span>
+    <input [formControl]="title" />
+  </label>
+  <p class="hint">{{ t('p2p.autoStart') }}</p>
+  <label class="dropzone">
+    <span class="icon-tile" aria-hidden="true"><app-icon name="share" [size]="22" /></span>
+    <b>{{ t('p2p.file') }}</b>
+    <span class="dz-hint">{{ t('upload.drop') }}</span>
+    <small class="dz-formats">{{ t('upload.formats') }}</small>
     <input
       #p2pInput
       type="file"
@@ -41,12 +46,16 @@
     <p class="message success" role="status">{{ success() }}</p>
   }
 
-  <h3>{{ t('p2p.folderTitle') }}</h3>
-  <p class="hint">{{ t('p2p.folderHint') }}</p>
-  <label>
-    {{ t('local.folderInput') }}
+  <label class="folder-pick">
+    <span class="icon-tile small soft" aria-hidden="true"><app-icon name="folder" /></span>
+    <span class="text">
+      <b>{{ t('p2p.folderTitle') }}</b>
+      <small>{{ t('local.folderInput') }}</small>
+    </span>
+    <span class="choose" aria-hidden="true">{{ t('upload.choose') }}</span>
     <input type="file" webkitdirectory multiple [disabled]="folderBusy()" (change)="chooseFolder($event)" />
   </label>
+  <p class="hint">{{ t('p2p.folderHint') }}</p>
   @if (folderProgress(); as progress) {
     <p class="message loading" role="status">{{ t('local.folderReading', progress) }}</p>
     <progress [attr.value]="progress.done" [attr.max]="progress.total"></progress>

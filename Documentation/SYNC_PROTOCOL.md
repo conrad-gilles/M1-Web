@@ -57,7 +57,7 @@ Quand aucun média n'est chargé, `playback` vaut `null`.
 |---|---|---|
 | `room:state` | `{ version, playback, waitingFor, participants, serverTime }` | Juste après chaque connexion : un arrivant tardif démarre à la bonne position. |
 | `playback:state` | `{ version, playback, waitingFor, action, by }` | À chaque changement. `action` : `load`, `play`, `pause`, `seek`, `ended`, `buffering`, `resume`, `unload`. `by` : `{ id, name }` de l'auteur, ou `null` si le serveur a agi seul. |
-| `room:participants` | `[{ id, name }]` | Liste des participants connectés, à chaque arrivée ou départ. |
+| `room:participants` | `[{ id, name, account }]` | Liste des participants connectés, à chaque arrivée ou départ. `account` : entré dans le salon avec un compte (badge ✓), vérifié par le serveur. |
 | `media:changed` | - | Un média a été ajouté ou supprimé : recharger la liste. |
 | `chat:history` | `[{ id, from: { id, name }, text, at }]` | À chaque connexion : les 200 derniers messages de la discussion du salon (en mémoire, vidés au redémarrage du serveur). |
 | `chat:message` | `{ id, from: { id, name }, text, at }` | Nouveau message de la discussion. `from` vient du jeton de l'auteur, `at` est l'heure du serveur ; le texte est affiché comme du texte, jamais comme du HTML. En plein écran, le lecteur l'affiche quelques secondes par-dessus la vidéo. |

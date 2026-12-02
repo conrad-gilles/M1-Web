@@ -2,6 +2,7 @@ import { Component, ElementRef, inject, output, signal, viewChild } from '@angul
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { I18nService } from '../../shared/i18n/i18n.service';
+import { IconComponent } from '../../shared/icons/icon';
 import { Media } from '../../shared/models/media.model';
 import { firstValueFrom } from 'rxjs';
 import { LocalFileInfo, formatDuration } from '../../shared/local-media/local-media';
@@ -17,7 +18,7 @@ import { MediaService } from '../../shared/services/media.service';
  */
 @Component({
   selector: 'app-local-media',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, IconComponent],
   templateUrl: './local-media.html',
   styleUrl: '../media-library/media-library.css',
 })

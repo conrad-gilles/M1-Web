@@ -1,5 +1,6 @@
-<!-- Tableau de bord du salon : tout tient sur un écran d'ordinateur (chaque
-     panneau défile seul si besoin) ; sur téléphone, les panneaux s'empilent. -->
+<!-- Tableau de bord du salon : lecteur et discussion dans le premier écran,
+     l'ajout de média et les fichiers par participant dessous ; sur téléphone,
+     les panneaux s'empilent. -->
 <!-- Barre du salon : affichée dans l'en-tête de l'application (HeaderSlotService),
      ou ici s'il n'y en a pas. -->
 <ng-template #bar>
@@ -9,27 +10,59 @@
     <h1 class="code" [attr.aria-label]="t('room.codeLabel')">{{ code() }}</h1>
   </div>
 
-  <div class="actions">
-    <button type="button" [attr.title]="t('room.share')" (click)="copyLink()">{{ t('room.copyLink') }}</button>
-    <button type="button" (click)="leave()" [disabled]="busy()">{{ t('room.leave') }}</button>
-    @if (isHost()) {
-      <button type="button" (click)="changeCode()" [disabled]="busy()">{{ t('room.changeCode') }}</button>
-      <button type="button" class="danger" (click)="closeRoom()" [disabled]="busy()">{{ t('room.close') }}</button>
-    }
-  </div>
-
   <div class="participants">
-    <h2>{{ online() ? t('room.participantsOnline') : t('room.participants') }} ({{ participants().length }})</h2>
+    <h2>
+      <span class="dot" [class.off]="!online()" aria-hidden="true"></span>
+      {{ online() ? t('room.participantsOnline') : t('room.participants') }} ({{ participants().length }})
+    </h2>
     <ul>
       @for (participant of participants(); track participant.id) {
         <li>
-          {{ participant.name }}
+          <span [class]="avatarClass(participant.id)" aria-hidden="true">{{ initialOf(participant.name) }}</span>
+          <span class="name">{{ participant.name }}</span>
+          @if (participant.account) {
+            <span class="account-mark" role="img" [attr.aria-label]="t('room.hasAccount')" [attr.title]="t('room.hasAccount')"><app-icon name="check" [size]="12" /></span>
+          }
           @if (participant.id === session()?.participant?.id) {
-            <span class="badge">{{ t('room.you') }}</span>
+            <span class="you">({{ t('room.you') }})</span>
           }
         </li>
       }
     </ul>
+  </div>
+
+  <div class="actions">
+    <button
+      type="button"
+      class="btn-primary copy"
+      [attr.aria-label]="t('room.copyLink')"
+      [attr.title]="t('room.share')"
+      (click)="copyLink()"
+    >
+      <app-icon name="link" />
+      <span class="label">{{ t('room.copyLink') }}</span>
+    </button>
+    <button type="button" class="btn-outline leave" (click)="leave()" [disabled]="busy()">{{ t('room.leave') }}</button>
+
+    <!-- Options du salon : changer le code et fermer (hôte), et Quitter sur téléphone. -->
+    <details class="menu more" [class.guest]="!isHost()" #more>
+      <summary [attr.aria-label]="t('room.more')" [attr.title]="t('room.more')">
+        <app-icon name="more" />
+      </summary>
+      <div class="menu-panel">
+        <button type="button" class="btn-ghost leave-in-menu" (click)="more.open = false; leave()" [disabled]="busy()">
+          {{ t('room.leave') }}
+        </button>
+        @if (isHost()) {
+          <button type="button" class="btn-ghost" (click)="more.open = false; changeCode()" [disabled]="busy()">
+            {{ t('room.changeCode') }}
+          </button>
+          <button type="button" class="danger" (click)="more.open = false; closeRoom()" [disabled]="busy()">
+            {{ t('room.close') }}
+          </button>
+        }
+      </div>
+    </details>
   </div>
 </div>
 </ng-template>
@@ -41,10 +74,13 @@
   <p class="message error load-error" role="alert">{{ server(loadError()) }}</p>
 }
 
-<app-sync-player class="area-player" (mediaChange)="current.set($event)" />
+<div class="room-top">
+  <app-sync-player class="area-player" (mediaChange)="current.set($event)" />
+  <app-chat class="area-chat" />
+</div>
 
-<app-chat class="area-chat" />
-
-<app-media-tree class="area-tree" [activeMediaId]="current()?.id ?? null" (selected)="play($event)" />
-
-<app-media-library class="area-library" [activeMediaId]="current()?.id ?? null" (selected)="play($event)" />
+<div class="room-bottom">
+  <!-- Rien dans le lecteur : le panneau d'ajout est mis en avant. -->
+  <app-media-library class="area-library" [class.highlight]="!current()" />
+  <app-media-tree class="area-tree" [activeMediaId]="current()?.id ?? null" (selected)="play($event)" />
+</div>

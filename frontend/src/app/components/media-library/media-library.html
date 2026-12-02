@@ -1,230 +1,148 @@
-<section class="library">
-  <!-- Ajouter un média : trois façons, en onglets plutôt qu'en cartes empilées.
-       [hidden] garde les onglets en vie : un envoi en cours continue. -->
-  <article class="card add-panel">
-    <div class="tabs" role="tablist" [attr.aria-label]="t('library.addTabs')">
-      @for (item of tabs; track item.id) {
-        <button
-          type="button"
-          role="tab"
-          [id]="'tab-' + item.id"
-          [attr.aria-selected]="tab() === item.id"
-          [attr.aria-controls]="'panel-' + item.id"
-          (click)="tab.set(item.id)"
-        >
-          {{ t(item.label) }}
-        </button>
-      }
-    </div>
+<!-- Ajouter un média : plusieurs façons, en onglets. [hidden] garde les onglets
+     en vie : un envoi en cours continue. Les médias du salon sont dans
+     l'arborescence « Fichiers par participant » (lecture, téléchargement,
+     suppression). -->
+<article class="card add-panel">
+  <h2>{{ t('upload.title') }}</h2>
 
-    <div role="tabpanel" id="panel-upload" aria-labelledby="tab-upload" [hidden]="tab() !== 'upload'">
-        <h2>{{ t('upload.title') }}</h2>
+  <div class="tabs segmented" role="tablist" [attr.aria-label]="t('library.addTabs')">
+    @for (item of tabs(); track item.id) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'tab-' + item.id"
+        [attr.aria-selected]="activeTab() === item.id"
+        [attr.aria-controls]="'panel-' + item.id"
+        (click)="tab.set(item.id)"
+      >
+        {{ t(item.label) }}
+      </button>
+    }
+  </div>
 
-        <label>{{ t('upload.titleField') }}<input [formControl]="title" /></label>
-        <p class="hint">{{ t('upload.autoStart') }}</p>
-        <label>
-          {{ t('upload.file') }}
-          <input
-            #fileInput
-            type="file"
-            accept="audio/*,video/*,.mov,.avi,.mkv"
-            [disabled]="busy()"
-            (change)="choose($event)"
-            [attr.aria-describedby]="fileError() ? 'file-error' : null"
-          />
-        </label>
+  <div role="tabpanel" id="panel-upload" class="pane" aria-labelledby="tab-upload" [hidden]="activeTab() !== 'upload'">
+    <p class="hint">{{ t('upload.hint') }}</p>
 
-        @if (fileError()) {
-          <p id="file-error" class="message error" role="alert">{{ fileError() }}</p>
-        }
-        @if (fileWarning()) {
-          <p class="message warning" role="status">{{ fileWarning() }}</p>
-        }
+    <label>
+      <span>{{ t('upload.titleField') }} <span class="optional">{{ t('upload.optional') }}</span></span>
+      <input [formControl]="title" />
+    </label>
+    <p class="hint">{{ t('upload.autoStart') }}</p>
 
-        @if (busy()) {
-          <p class="message loading" role="status">
-            @if (converting()) {
-              {{ t('upload.convertingInfo') }}
-              {{ uploadPercent() === null ? t('upload.loadingConverter') : '' }}
-            } @else {
-              {{ t('upload.sendingInfo') }}
-            }
-          </p>
-          <!-- Sans attribut value, <progress> est indéterminée (taille totale inconnue). -->
-          <progress
-            [attr.value]="uploadPercent()"
-            max="100"
-            [attr.aria-label]="t('upload.progress')"
-            [attr.aria-valuetext]="uploadPercent() === null ? t('upload.sending') : uploadPercent() + ' %'"
-          ></progress>
-          @if (uploadPercent() !== null) {
-            <small>{{ uploadPercent() }} %</small>
-          }
-        }
-        @if (uploadError()) {
-          <p class="message error" role="alert">{{ server(uploadError()) }}</p>
-        }
-        @if (uploadSuccess()) {
-          <p class="message success" role="status">{{ uploadSuccess() }}</p>
-        }
-
-        <h3>{{ t('upload.folder') }}</h3>
-        <label>
-          {{ t('local.folderInput') }}
-          <input
-            #folderInput
-            type="file"
-            webkitdirectory
-            multiple
-            [disabled]="busy()"
-            (change)="chooseUploadFolder($event)"
-          />
-        </label>
-        @if (folderPlan(); as plan) {
-          <p class="message warning" role="status">
-            {{ t('upload.folderWarning', { folder: plan.folder, count: plan.files.length, size: formatSize(plan.size) }) }}
-          </p>
-          @if (plan.skipped.length > 0) {
-            <p class="message warning" role="status">{{ t('upload.folderSkipped', { files: plan.skipped.join(', ') }) }}</p>
-          }
-        }
-        @if (folderProgress(); as progress) {
-          <p class="message loading" role="status">
-            {{ t('upload.folderProgress', { done: progress.done + 1, total: progress.total, name: progress.name }) }}
-          </p>
-        }
-        @if (folderMessage()) {
-          <p class="message success" role="status">{{ folderMessage() }}</p>
-        }
-        @if (folderError()) {
-          <p class="message error" role="alert">{{ folderError() }}</p>
-        }
-    </div>
-
-    <!-- Fonction distincte de l'upload : le fichier n'est jamais envoyé. -->
-    <div role="tabpanel" id="panel-local" aria-labelledby="tab-local" [hidden]="tab() !== 'local'">
-      <app-local-media (declared)="onLocalDeclared()" />
-    </div>
-
-    <!-- Partage direct (P2P) : le fichier part de cet appareil vers les autres navigateurs. -->
-    <div role="tabpanel" id="panel-p2p" aria-labelledby="tab-p2p" [hidden]="tab() !== 'p2p'">
-      <app-p2p-share (shared)="onLocalDeclared()" />
-    </div>
-  </article>
-
-  <article class="card list-panel">
-      <div class="row">
-        <h2>{{ t('library.title') }}</h2>
-        <button type="button" (click)="load()" [disabled]="loading()">{{ t('library.refresh') }}</button>
-      </div>
-
-      @if (loading()) {
-        <p class="message loading" role="status">{{ t('library.loading') }}</p>
-      }
-      @if (listError()) {
-        <p class="message error" role="alert">{{ server(listError()) }}</p>
-      }
-
-      <label>
-        {{ t('library.filter') }}
-        <input
-          type="search"
-          [value]="filterText()"
-          (input)="filterText.set($any($event.target).value)"
-          [placeholder]="t('library.search')"
-        />
+    @if (signedIn()) {
+      <!-- Compte connecté : le fichier peut aussi rester dans sa bibliothèque (à cocher avant de choisir). -->
+      <label class="keep">
+        <input type="checkbox" [formControl]="keep" aria-describedby="keep-help" />
+        <span>{{ t('mylib.keep') }}</span>
       </label>
+      <small id="keep-help" class="hint keep-help">{{ t('mylib.keepHelp') }}</small>
+    }
 
-      <div class="media-list">
-        @for (track of visibleMedias(); track track.id) {
-          <div class="media-card" [class.playing]="activeMediaId() === track.id">
-            <div class="media-info">
-              <b>{{ track.title }}</b>
-              @if (track.folder) {
-                <small class="folder">📁 {{ t('library.folder', { folder: track.folder }) }}</small>
-              }
-              @if (track.source === 'p2p') {
-                <span class="badge local">{{ t('library.p2pBadge', { name: track.owner?.name ?? '' }) }}</span>
-                <small
-                  >{{ track.kind === 'video' ? t('library.video') : t('library.audio') }} ·
-                  {{ t('library.duration', { duration: formatDuration(track.duration ?? 0) }) }} ·
-                  {{ formatSize(track.size) }}</small
-                >
-              } @else if (track.source === 'local') {
-                <span class="badge local">{{ t('library.localBadge') }}</span>
-                <small
-                  >{{ track.kind === 'video' ? t('library.video') : t('library.audio') }} ·
-                  {{ t('library.duration', { duration: formatDuration(track.duration ?? 0) }) }} ·
-                  {{ t('library.added', { date: formatDate(track.createdAt) }) }}</small
-                >
-              } @else {
-                <small>{{ track.originalName }}</small>
-                <small
-                  >{{ formatMimeType(track.mimeType) }} · {{ formatSize(track.size) }} ·
-                  {{ t('library.added', { date: formatDate(track.createdAt) }) }}</small
-                >
-              }
-              @if (activeMediaId() === track.id) {
-                <span class="badge" role="status">{{ t('library.inPlayer') }}</span>
-              }
-            </div>
-            <div class="media-actions">
-              <button
-                type="button"
-                (click)="choosePlayback(track)"
-                [attr.aria-label]="t('library.play', { title: track.title })"
-              >
-                ▶
-              </button>
-              @if (track.source === 'upload') {
-                <button
-                  type="button"
-                  class="download"
-                  (click)="download(track)"
-                  [attr.title]="t('library.downloadTitle', { title: track.title })"
-                  [attr.aria-label]="t('library.downloadTitle', { title: track.title })"
-                >
-                  ⬇
-                </button>
-              } @else if (canP2pDownload(track)) {
-                <!-- Fichier d'un autre participant : téléchargé directement depuis son appareil. -->
-                <button
-                  type="button"
-                  class="download p2p"
-                  (click)="p2pDownload(track)"
-                  [disabled]="p2pDownloading() !== null"
-                  [attr.title]="t('library.p2pDownloadTitle', { title: track.title, name: ownerName(track) })"
-                  [attr.aria-label]="t('library.p2pDownloadTitle', { title: track.title, name: ownerName(track) })"
-                >
-                  ⬇
-                </button>
-              }
-              <button
-                type="button"
-                class="danger"
-                (click)="remove(track)"
-                [disabled]="deletingId() !== null"
-                [attr.aria-label]="t('library.deleteTitle', { title: track.title })"
-              >
-                {{ deletingId() === track.id ? t('library.deleting') : t('library.delete') }}
-              </button>
-            </div>
-          </div>
-        } @empty {
-          @if (!loading()) {
-            <p>{{ filterText().trim() ? t('library.noMatch') : t('library.empty') }}</p>
+    <label class="dropzone">
+      <span class="icon-tile" aria-hidden="true"><app-icon name="upload" [size]="22" /></span>
+      <b>{{ t('upload.file') }}</b>
+      <span class="dz-hint">{{ t('upload.drop') }}</span>
+      <small class="dz-formats">{{ t('upload.formats') }}</small>
+      <input
+        #fileInput
+        type="file"
+        accept="audio/*,video/*,.mov,.avi,.mkv"
+        [disabled]="busy()"
+        (change)="choose($event)"
+        [attr.aria-describedby]="fileError() ? 'file-error' : null"
+      />
+    </label>
+
+    @if (fileError()) {
+      <p id="file-error" class="message error" role="alert">{{ fileError() }}</p>
+    }
+    @if (fileWarning()) {
+      <p class="message warning" role="status">{{ fileWarning() }}</p>
+    }
+
+    @if (busy()) {
+      <div class="progress-box">
+        <div class="progress-head">
+          <span class="progress-name">{{ file?.name ?? folderProgress()?.name ?? '' }}</span>
+          @if (uploadPercent() !== null) {
+            <small class="percent">{{ uploadPercent() }} %</small>
           }
-        }
+        </div>
+        <!-- Sans attribut value, <progress> est indéterminée (taille totale inconnue). -->
+        <progress
+          [attr.value]="uploadPercent()"
+          max="100"
+          [attr.aria-label]="t('upload.progress')"
+          [attr.aria-valuetext]="uploadPercent() === null ? t('upload.sending') : uploadPercent() + ' %'"
+        ></progress>
+        <p class="message loading" role="status">
+          @if (converting()) {
+            {{ t('upload.convertingInfo') }}
+            {{ uploadPercent() === null ? t('upload.loadingConverter') : '' }}
+          } @else {
+            {{ t('upload.sendingInfo') }}
+          }
+        </p>
       </div>
+    }
+    @if (uploadError()) {
+      <p class="message error" role="alert">{{ server(uploadError()) }}</p>
+    }
+    @if (uploadSuccess()) {
+      <p class="message success" role="status">{{ uploadSuccess() }}</p>
+    }
 
-      <nav class="pager" [attr.aria-label]="t('library.pager')">
-        <button type="button" (click)="go(page() - 1)" [disabled]="isFirstPage() || loading()">
-          {{ t('library.previous') }}
-        </button>
-        <span aria-live="polite">{{ t('library.page', { page: page(), pages: pages() }) }}</span>
-        <button type="button" (click)="go(page() + 1)" [disabled]="isLastPage() || loading()">
-          {{ t('library.next') }}
-        </button>
-      </nav>
-  </article>
-</section>
+    <label class="folder-pick">
+      <span class="icon-tile small soft" aria-hidden="true"><app-icon name="folder" /></span>
+      <span class="text">
+        <b>{{ t('upload.folder') }}</b>
+        <small>{{ t('local.folderInput') }}</small>
+      </span>
+      <span class="choose" aria-hidden="true">{{ t('upload.choose') }}</span>
+      <input
+        #folderInput
+        type="file"
+        webkitdirectory
+        multiple
+        [disabled]="busy()"
+        (change)="chooseUploadFolder($event)"
+      />
+    </label>
+    @if (folderPlan(); as plan) {
+      <p class="message warning" role="status">
+        {{ t('upload.folderWarning', { folder: plan.folder, count: plan.files.length, size: formatSize(plan.size) }) }}
+      </p>
+      @if (plan.skipped.length > 0) {
+        <p class="message warning" role="status">{{ t('upload.folderSkipped', { files: plan.skipped.join(', ') }) }}</p>
+      }
+    }
+    @if (folderProgress(); as progress) {
+      <p class="message loading" role="status">
+        {{ t('upload.folderProgress', { done: progress.done + 1, total: progress.total, name: progress.name }) }}
+      </p>
+    }
+    @if (folderMessage()) {
+      <p class="message success" role="status">{{ folderMessage() }}</p>
+    }
+    @if (folderError()) {
+      <p class="message error" role="alert">{{ folderError() }}</p>
+    }
+  </div>
+
+  <!-- Fonction distincte de l'upload : le fichier n'est jamais envoyé. -->
+  <div role="tabpanel" id="panel-local" aria-labelledby="tab-local" [hidden]="activeTab() !== 'local'">
+    <app-local-media />
+  </div>
+
+  <!-- Partage direct (P2P) : le fichier part de cet appareil vers les autres navigateurs. -->
+  <div role="tabpanel" id="panel-p2p" aria-labelledby="tab-p2p" [hidden]="activeTab() !== 'p2p'">
+    <app-p2p-share />
+  </div>
+
+  <!-- Médiathèque personnelle : seulement avec un compte (facultatif). -->
+  @if (signedIn()) {
+    <div role="tabpanel" id="panel-account" aria-labelledby="tab-account" [hidden]="activeTab() !== 'account'">
+      <app-account-tab />
+    </div>
+  }
+</article>

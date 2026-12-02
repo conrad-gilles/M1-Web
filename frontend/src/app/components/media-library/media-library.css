@@ -1,233 +1,67 @@
+/*
+ * Panneau « Ajouter un média » et le contenu de ses onglets (cette feuille sert
+ * aussi à app-local-media, app-p2p-share et app-account-tab).
+ */
 :host { display: block; }
 
-/* Deux panneaux côte à côte : ajouter un média (onglets) et médias du salon. */
-.library {
+.add-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Rien dans le lecteur : le panneau d'ajout est mis en avant. */
+:host(.highlight) .add-panel {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Onglets : contrôle segmenté, une seule façon d'ajouter affichée à la fois. */
+.tabs > button { min-height: var(--tap); }
+
+/* Téléphones très étroits : les onglets passent sur deux lignes plutôt que de déborder. */
+@media (max-width: 420px) {
+  .tabs { flex-wrap: wrap; }
+  .tabs > button { flex: 1 1 40%; }
+}
+
+.pane > :last-child { margin-bottom: 0; }
+
+.pane h3 { margin: var(--space-4) 0 var(--space-2); font-size: 1rem; font-weight: 600; }
+
+/* Progression d'un envoi : nom du fichier, pourcentage, barre, explication. */
+.progress-box {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  align-items: start;
-  gap: 0.75rem;
-}
-
-.card {
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding: 0.75rem 1rem;
-}
-
-.card h2 {
-  margin: 0.25rem 0 0;
-  font-size: 1.1rem;
-}
-
-.card h3 { margin: 1rem 0 0; font-size: 1rem; }
-
-/* Onglets : une seule façon d'ajouter un média affichée à la fois. */
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: -0.75rem -1rem 0.5rem;
-  padding: 0.6rem 1rem;
-  background: var(--card-bg);
-  border-bottom: 1px solid var(--border);
-}
-
-.tabs button {
-  flex: 1 1 auto;
-  padding: 0.5rem 0.8rem;
-  color: var(--text);
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 12px 14px;
   background: var(--soft-bg);
+  border-radius: var(--radius-md);
 }
 
-.tabs button[aria-selected='true'] {
-  color: white;
-  background: var(--accent);
-}
-
-/* La liste garde sa pagination visible en bas du panneau. */
-.list-panel {
-  display: flex;
-  flex-direction: column;
-}
-
-.list-panel .media-list { flex: 1 1 auto; }
-
-.row {
+.progress-head {
   display: flex;
   justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.progress-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.percent { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.progress-box .message { margin: 0; padding: 0; background: none; }
+
+.pane > .message { margin: 0 0 var(--space-3); }
+
+/* « Garder aussi dans ma bibliothèque » (compte connecté). */
+.keep {
+  display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-weight: 500;
 }
 
-label {
-  display: block;
-  margin-bottom: 0.75rem;
-}
+.keep input { width: auto; accent-color: var(--accent); }
 
-label input {
-  display: block;
-  width: 100%;
-  margin-top: 0.25rem;
-}
-
-button {
-  cursor: pointer;
-}
-
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.message {
-  margin: 0.5rem 0;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  font-size: 0.9rem;
-}
-
-.message.error {
-  background: var(--error-bg);
-  color: var(--error-fg);
-}
-
-.message.warning {
-  background: var(--warning-bg);
-  color: var(--warning-fg);
-}
-
-.message.success {
-  background: var(--success-bg);
-  color: var(--success-fg);
-}
-
-.message.loading {
-  background: var(--info-bg);
-  color: var(--info-fg);
-}
-
-progress {
-  display: block;
-  width: 100%;
-}
-
-.media-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 0.75rem 0;
-}
-
-.media-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
-}
-
-.media-card.playing {
-  border-color: currentColor;
-  background: var(--highlight);
-}
-
-.media-info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-.media-info b {
-  overflow-wrap: anywhere;
-}
-
-.badge {
-  align-self: flex-start;
-  font-size: 0.75rem;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: var(--badge-bg);
-  color: var(--badge-fg);
-}
-
-.badge.local {
-  background: var(--soft-bg);
-  color: var(--text);
-}
-
-/* Contenu d'un onglet (fichier local, partage direct) : pas de seconde carte. */
-.pane h2 {
-  margin: 0.25rem 0 0;
-  font-size: 1.1rem;
-}
-
-.pane h3 { margin: 1rem 0 0; font-size: 1rem; }
-
-/* Téléphones : onglets et boutons assez grands pour le doigt. */
-@media (max-width: 600px) {
-  .tabs button,
-  .card button {
-    min-height: 2.75rem;
-  }
-}
-
-.hint {
-  margin-top: 0;
-  font-size: 0.9rem;
-  opacity: 0.8;
-}
-
-/* Information permanente (limites du partage direct), distincte des avertissements. */
-.hint.note {
-  padding-left: 0.6rem;
-  border-left: 3px solid var(--warning-border);
-}
-
-.media-actions {
-  display: flex;
-  gap: 0.4rem;
-  flex-shrink: 0;
-}
-
-.media-actions button {
-  min-width: 2.75rem;
-}
-
-/* Téléphones : les boutons passent sous le titre au lieu de l'écraser. */
-@media (max-width: 480px) {
-  .media-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .media-actions {
-    justify-content: flex-end;
-  }
-}
-
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin: 0.75rem 0;
-}
-
-.pager span {
-  white-space: nowrap;
-}
-
-/* Téléphones : pagination sur une seule ligne. */
-@media (max-width: 480px) {
-  .pager {
-    gap: 0.5rem;
-  }
-
-  .pager button {
-    padding: 0.7rem 0.75rem;
-  }
-}
+.keep-help { margin-top: calc(-1 * var(--space-2)); }

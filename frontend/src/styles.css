@@ -1,52 +1,136 @@
 /*
- * Couleurs de l'interface, en mode clair et en mode sombre. Le thème est
- * choisi par ThemeService (attribut data-theme sur <html>) : préférence du
- * système à la première visite, puis le choix de l'utilisateur.
+ * Couleurs, typographie et composants de base de l'interface, en mode clair et
+ * en mode sombre. Le thème est choisi par ThemeService (attribut data-theme sur
+ * <html>) : préférence du système à la première visite, puis le choix de
+ * l'utilisateur. La couleur d'accent (data-accent) est choisie au hasard dans
+ * une liste fixe par le bouton palette de l'en-tête : une liste fixe garde un
+ * texte lisible sur chaque couleur.
+ *
+ * Règle : aucun composant n'écrit de couleur en dur, il utilise ces variables.
  */
 :root {
-  --text: #17312a;
-  --page-bg: #f3f7f5;
+  color-scheme: light;
+  /* surfaces */
+  --page-bg: #f3f5f4;
   --card-bg: #ffffff;
-  --card-shadow: #17312a14;
-  --soft-bg: #e6f0ec;
-  --border: rgba(0, 0, 0, 0.12);
+  --soft-bg: #e9efec;
+  --header-bg: #ffffff;
+  --card-shadow: rgba(19, 32, 27, 0.14);
+  /* texte */
+  --text: #13201b;
+  --text-muted: #53625c;
+  /* traits */
+  --border: #dde4e1;
+  --border-strong: #c3cec9;
+  /* champs */
   --input-bg: #ffffff;
-  --input-border: #b8cbc5;
-  --link: #1d755e;
-  --accent: #1d755e;
-  --highlight: rgba(30, 42, 92, 0.06);
+  --input-border: #bccac4;
+  /* accent (vert par défaut ; voir les blocs data-accent plus bas) */
+  --accent: #17785b;
+  --accent-fg: #ffffff;
+  --accent-soft: #e1f1ea;
+  --accent-soft-fg: #0f5a43;
+  --accent-on-video: #46c29a;
+  --link: #17785b;
+  --highlight: rgba(23, 120, 91, 0.06);
+  /* états */
+  --ok: #1f8a55;
+  --danger: #b3261e;
+  --danger-fg: #ffffff;
+  --danger-border: #f0c9c6;
+  --disabled-bg: #eef1f0;
+  --disabled-fg: #6b7974;
+  --focus: #f2b705;
   --error-bg: #fdecea;
   --error-fg: #611a15;
-  --warning-bg: #fff4e5;
-  --warning-fg: #663c00;
+  --warning-bg: #fff4e2;
+  --warning-fg: #6b4200;
   --warning-border: #b26a00;
-  --success-bg: #e6f4ea;
-  --success-fg: #1e4620;
-  --info-bg: #eef2ff;
-  --info-fg: #1e2a5c;
-  --badge-bg: #1e2a5c;
+  --success-bg: #e5f4ec;
+  --success-fg: #1b4d30;
+  --info-bg: #edf1fb;
+  --info-fg: #1f2d5c;
+  --badge-bg: #17785b;
   --badge-fg: #ffffff;
-  --danger: #b3261e;
-  /* Lecteur vidéo : toujours sombre, dans les deux thèmes (cadre de l'image,
-     contrôles et messages par-dessus la vidéo en plein écran). */
+  /* pastilles des participants (choisies d'après leur identifiant) */
+  --avatar-1: #17785b;
+  --avatar-2: #7a5cc4;
+  --avatar-3: #1f5fbf;
+  --avatar-4: #b4235f;
+  --avatar-5: #b8510d;
+  --avatar-6: #0e7490;
+  --avatar-fg: #ffffff;
+  /* lecteur vidéo : toujours sombre, dans les deux thèmes */
   --video-bg: #000000;
   --overlay-bg: rgba(0, 0, 0, 0.72);
   --overlay-fg: #ffffff;
-  color-scheme: light;
+  --overlay-muted: rgba(255, 255, 255, 0.85);
+  --overlay-soft: rgba(255, 255, 255, 0.08);
+  --overlay-hover: rgba(255, 255, 255, 0.12);
+  --overlay-line: rgba(255, 255, 255, 0.28);
+  --overlay-buffered: rgba(255, 255, 255, 0.45);
+  --overlay-border: rgba(255, 255, 255, 0.5);
+
+  /* typographie */
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --fs-display: 3.5rem;
+  --fs-h1: 1.75rem;
+  --fs-h2: 1.125rem;
+  --fs-body: 0.9375rem;
+  --fs-ui: 0.875rem;
+  --fs-small: 0.8125rem;
+  --fs-meta: 0.75rem;
+  --fs-eyebrow: 0.6875rem;
+
+  /* espacements */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+
+  /* rayons */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+  --tap: 2.75rem; /* 44 px : cible tactile minimale */
 }
 
 :root[data-theme='dark'] {
-  --text: #e3eee9;
-  --page-bg: #0f1714;
-  --card-bg: #18231f;
-  --card-shadow: #00000066;
-  --soft-bg: #22322c;
-  --border: rgba(255, 255, 255, 0.14);
-  --input-bg: #111a17;
-  --input-border: #3d544c;
+  color-scheme: dark;
+  --page-bg: #0c1210;
+  --card-bg: #141c19;
+  --soft-bg: #1e2925;
+  --header-bg: #111916;
+  --card-shadow: rgba(0, 0, 0, 0.6);
+  --text: #e5eee9;
+  --text-muted: #9db0a8;
+  --border: #25312c;
+  --border-strong: #36453f;
+  --input-bg: #0f1614;
+  --input-border: #3a4a43;
+  --accent: #46c29a;
+  --accent-fg: #05241a;
+  --accent-soft: #163a2e;
+  --accent-soft-fg: #8ee3c4;
+  --accent-on-video: #46c29a;
   --link: #6fd1b0;
-  --accent: #3fa585;
   --highlight: rgba(111, 209, 176, 0.1);
+  --ok: #46c29a;
+  --danger: #ff8a80;
+  --danger-fg: #2b0605;
+  --danger-border: #5a2724;
+  --disabled-bg: #1b2420;
+  --disabled-fg: #7f918a;
+  --focus: #f2c84b;
   --error-bg: #3b1a17;
   --error-fg: #ffb4ab;
   --warning-bg: #3a2a10;
@@ -56,19 +140,65 @@
   --success-fg: #a6e3b8;
   --info-bg: #1c2340;
   --info-fg: #c7d0ff;
-  --badge-bg: #c7d0ff;
-  --badge-fg: #141a33;
-  --danger: #ff8a80;
-  /* Lecteur vidéo : toujours sombre, dans les deux thèmes (cadre de l'image,
-     contrôles et messages par-dessus la vidéo en plein écran). */
-  --video-bg: #000000;
-  --overlay-bg: rgba(0, 0, 0, 0.72);
-  --overlay-fg: #ffffff;
-  color-scheme: dark;
+  --badge-bg: #46c29a;
+  --badge-fg: #05241a;
+  --avatar-1: #2f9c79;
+  --avatar-2: #8a6fd6;
+  --avatar-3: #3d7bd6;
+  --avatar-4: #c8457a;
+  --avatar-5: #c96a24;
+  --avatar-6: #1f8eab;
+  --avatar-fg: #ffffff;
 }
 
+/* --- Couleurs d'accent (bouton palette de l'en-tête) -------------------------
+   Vert : les valeurs de base ci-dessus. --accent-on-video reprend l'accent du
+   thème sombre, lisible sur la vidéo dans les deux thèmes. --ok et --badge-*
+   restent sémantiques (vert « synchronisé » quelle que soit la couleur). */
+:root[data-accent='blue'] {
+  --accent: #1f5fbf; --accent-fg: #ffffff; --accent-soft: #e3ecfa; --accent-soft-fg: #173f80; --link: #1f5fbf;
+  --accent-on-video: #6ea8ff; --highlight: rgba(31, 95, 191, 0.06);
+}
+:root[data-theme='dark'][data-accent='blue'] {
+  --accent: #6ea8ff; --accent-fg: #08142b; --accent-soft: #16284a; --accent-soft-fg: #b5d0ff; --link: #8fbcff;
+  --highlight: rgba(110, 168, 255, 0.1);
+}
+:root[data-accent='violet'] {
+  --accent: #6b46c1; --accent-fg: #ffffff; --accent-soft: #eee8fb; --accent-soft-fg: #4c2f91; --link: #6b46c1;
+  --accent-on-video: #b197fc; --highlight: rgba(107, 70, 193, 0.06);
+}
+:root[data-theme='dark'][data-accent='violet'] {
+  --accent: #b197fc; --accent-fg: #160d2e; --accent-soft: #2a2045; --accent-soft-fg: #d6c9ff; --link: #c4b0ff;
+  --highlight: rgba(177, 151, 252, 0.1);
+}
+:root[data-accent='pink'] {
+  --accent: #b4235f; --accent-fg: #ffffff; --accent-soft: #fbe6ee; --accent-soft-fg: #861843; --link: #b4235f;
+  --accent-on-video: #f783ac; --highlight: rgba(180, 35, 95, 0.06);
+}
+:root[data-theme='dark'][data-accent='pink'] {
+  --accent: #f783ac; --accent-fg: #2b0a17; --accent-soft: #3d1a2a; --accent-soft-fg: #fbc2d6; --link: #f9a3c2;
+  --highlight: rgba(247, 131, 172, 0.1);
+}
+:root[data-accent='orange'] {
+  --accent: #b8510d; --accent-fg: #ffffff; --accent-soft: #fcebdd; --accent-soft-fg: #823808; --link: #b8510d;
+  --accent-on-video: #ffa94d; --highlight: rgba(184, 81, 13, 0.06);
+}
+:root[data-theme='dark'][data-accent='orange'] {
+  --accent: #ffa94d; --accent-fg: #2b1604; --accent-soft: #3d2814; --accent-soft-fg: #ffd3a3; --link: #ffbe73;
+  --highlight: rgba(255, 169, 77, 0.1);
+}
+:root[data-accent='cyan'] {
+  --accent: #0e7490; --accent-fg: #ffffff; --accent-soft: #e0f2f7; --accent-soft-fg: #0b566b; --link: #0e7490;
+  --accent-on-video: #4fc3dc; --highlight: rgba(14, 116, 144, 0.06);
+}
+:root[data-theme='dark'][data-accent='cyan'] {
+  --accent: #4fc3dc; --accent-fg: #04222a; --accent-soft: #123640; --accent-soft-fg: #a8e6f3; --link: #7dd6e8;
+  --highlight: rgba(79, 195, 220, 0.1);
+}
+
+/* --- Base --------------------------------------------------------------------- */
 :root {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--font-sans);
   color: var(--text);
   background: var(--page-bg);
   /* Curseurs, cases à cocher… aux couleurs de l'application. */
@@ -76,55 +206,299 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page-bg); color: var(--text); }
-h1, h2 { overflow-wrap: anywhere; }
-
-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 5vw; color: white; background: #123d32; }
-header small { opacity: 0.7; }
-header nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+body {
+  margin: 0;
+  font: 400 var(--fs-ui) / 1.5 var(--font-sans);
+  color: var(--text);
+  background: var(--page-bg);
+}
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 a { color: var(--link); }
-header a { color: white; }
-/* Liens du menu : zone de clic d'au moins 44 px de haut, confortable au doigt. */
-header nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.25rem; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-/* Contenu sous l'en-tête : occupe le reste de la fenêtre et défile seul si besoin (voir app.css). */
-main { flex: 1; width: 100%; max-width: 1600px; margin: 0 auto; padding: 1rem; }
+/* Contenu sous l'en-tête : occupe le reste de la fenêtre (voir app.css). */
+main { flex: 1; width: 100%; }
+
 /* Lu par les lecteurs d'écran, invisible à l'écran. */
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.eyebrow { letter-spacing: 0.15em; font-size: 0.75rem; }
-.grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; }
-.card { padding: 1.3rem; color: var(--text); background: var(--card-bg); border-radius: 16px; box-shadow: 0 8px 25px var(--card-shadow); }
-.card form, label { display: grid; gap: 0.4rem; }
-label { margin: 0.8rem 0; }
 
-/* min-width: 0 empêche un champ de déborder de sa carte sur un écran étroit. */
-input { min-width: 0; max-width: 100%; padding: 0.75rem; font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--input-border); border-radius: 8px; }
-label input:not([type="range"]) { width: 100%; }
-input[type="range"] { height: 2.75rem; padding: 0; border: 0; background: transparent; cursor: pointer; }
-
-button { min-height: 2.75rem; padding: 0.7rem 1rem; font: inherit; font-size: 0.9rem; color: white; background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
-button:disabled { opacity: 0.45; cursor: not-allowed; }
-button.danger { color: var(--danger); background: var(--card-bg); border: 1px solid var(--danger); }
-:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
-
-.row, .pager { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.row { flex-wrap: wrap; }
-.pager { margin: 1rem 0; }
-audio { width: 100%; }
-.error { color: var(--error-fg); }
-
-@media (max-width: 720px) {
-  .grid { display: block; }
-  .grid .card { margin-bottom: 1rem; }
+.eyebrow {
+  font-size: var(--fs-eyebrow);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
-/* Téléphones : en-tête compact sur une ou deux lignes, titres et marges réduits. */
+.card {
+  padding: var(--space-4);
+  color: var(--text);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.card h2 { margin: 0; font-size: var(--fs-h2); font-weight: 600; }
+
+/* --- Champs --------------------------------------------------------------------- */
+label { display: grid; gap: 6px; margin: 0 0 var(--space-3); font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); }
+label .optional { font-weight: 400; }
+
+/* min-width: 0 empêche un champ de déborder de sa carte sur un écran étroit. */
+input {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 14px;
+  font: 400 var(--fs-ui) var(--font-sans);
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+}
+input::placeholder { color: var(--text-muted); opacity: 0.85; }
+label input:not([type='range']) { width: 100%; }
+input[type='range'] { height: var(--tap); padding: 0; border: 0; background: transparent; cursor: pointer; }
+
+/* Champ de recherche avec une loupe à gauche (voir app-icon.search-icon). */
+.search-field { position: relative; display: block; margin: 0; }
+.search-field .search-icon { position: absolute; top: 50%; left: 14px; color: var(--text-muted); transform: translateY(-50%); pointer-events: none; }
+.search-field input { width: 100%; padding-left: 40px; }
+
+/* --- Boutons ---------------------------------------------------------------------
+   Le bouton par défaut est neutre ; chaque bouton reçoit un rôle :
+   .btn-primary (l'action principale d'une zone), .btn-secondary, .btn-outline,
+   .btn-ghost, .btn-danger / .danger, .btn-icon (icône seule, avec aria-label). */
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  font: 600 var(--fs-ui) var(--font-sans);
+  color: var(--text);
+  background: var(--soft-bg);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+button:hover:not(:disabled) { filter: brightness(0.97); }
+.btn-primary { color: var(--accent-fg); background: var(--accent); }
+.btn-secondary { color: var(--accent-soft-fg); background: var(--accent-soft); }
+.btn-outline { color: var(--text); background: transparent; border-color: var(--border-strong); }
+.btn-ghost { color: var(--text-muted); background: transparent; }
+.btn-ghost:hover:not(:disabled) { color: var(--text); background: var(--soft-bg); filter: none; }
+.btn-ghost.link { color: var(--link); }
+button.danger, .btn-danger { color: var(--danger); background: transparent; }
+.btn-danger.bordered { border-color: var(--danger-border); }
+button.danger:hover:not(:disabled), .btn-danger:hover:not(:disabled) { background: var(--error-bg); filter: none; }
+.btn-icon { width: var(--tap); padding: 0; flex: none; }
+button:disabled {
+  color: var(--disabled-fg);
+  background: var(--disabled-bg);
+  border-color: var(--border);
+  cursor: not-allowed;
+}
+.btn-ghost:disabled, button.danger:disabled, .btn-icon.btn-ghost:disabled { background: transparent; border-color: transparent; }
+
+/* --- Messages ------------------------------------------------------------------- */
+.message {
+  margin: var(--space-2) 0 0;
+  padding: 10px 12px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  border-radius: var(--radius);
+}
+.message.error { color: var(--error-fg); background: var(--error-bg); }
+.message.warning { color: var(--warning-fg); background: var(--warning-bg); }
+.message.success { color: var(--success-fg); background: var(--success-bg); }
+.message.info,
+.message.loading { color: var(--info-fg); background: var(--info-bg); }
+.message.with-icon { display: flex; align-items: flex-start; gap: var(--space-2); }
+.message.with-icon app-icon { margin-top: 1px; }
+.error { color: var(--error-fg); }
+
+.hint { margin: 0 0 var(--space-3); font-size: var(--fs-small); line-height: 1.5; color: var(--text-muted); }
+
+progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--border);
+  border: 0;
+  border-radius: 3px;
+}
+progress::-webkit-progress-bar { background: var(--border); border-radius: 3px; }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 3px; }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 3px; }
+
+/* --- Pastilles -------------------------------------------------------------------- */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  background: var(--soft-bg);
+  color: var(--text-muted);
+}
+.dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+
+/* Initiale d'un participant, sur une couleur choisie d'après son identifiant. */
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--avatar-fg);
+  background: var(--avatar-1);
+  border-radius: 50%;
+}
+.avatar.c1 { background: var(--avatar-1); }
+.avatar.c2 { background: var(--avatar-2); }
+.avatar.c3 { background: var(--avatar-3); }
+.avatar.c4 { background: var(--avatar-4); }
+.avatar.c5 { background: var(--avatar-5); }
+.avatar.c6 { background: var(--avatar-6); }
+
+/* --- Zone de dépôt de fichier ------------------------------------------------------
+   Le vrai <input type="file"> couvre toute la zone, invisible : clic et
+   glisser-déposer natifs, sans code (et setInputFiles des tests fonctionne). */
+.dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  font-size: var(--fs-ui);
+  font-weight: 400;
+  color: var(--text);
+  text-align: center;
+  background: var(--page-bg);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.dropzone b { font-weight: 600; }
+.dropzone input[type='file'] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.dropzone:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.dropzone:hover, .dropzone:has(input:hover) { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone:has(input:disabled) { opacity: 0.6; cursor: not-allowed; }
+.dropzone .dz-hint { font-size: var(--fs-small); color: var(--text-muted); }
+.dropzone .dz-formats { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-muted); }
+
+.icon-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--accent-soft-fg);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+}
+.icon-tile.info { color: var(--info-fg); background: var(--info-bg); }
+.icon-tile.soft { color: var(--text-muted); background: var(--soft-bg); }
+.icon-tile.small { width: 36px; height: 36px; border-radius: var(--radius); }
+
+/* Ligne compacte « dossier entier » : même technique que la zone de dépôt. */
+.folder-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 10px 12px;
+  font-weight: 400;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.folder-pick .text { display: grid; flex: 1; min-width: 0; }
+.folder-pick .text b { font-size: var(--fs-ui); font-weight: 600; }
+.folder-pick .text small { font-size: var(--fs-meta); color: var(--text-muted); }
+.folder-pick .choose { font-size: var(--fs-small); font-weight: 600; color: var(--link); }
+.folder-pick input[type='file'] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.folder-pick:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.folder-pick:hover { border-color: var(--accent); }
+.folder-pick:has(input:disabled) { opacity: 0.6; cursor: not-allowed; }
+
+/* Contrôle segmenté (FR/EN, qualité, onglets) : l'option choisie est une pastille. */
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--soft-bg);
+  border-radius: var(--radius-md);
+}
+.segmented > button {
+  flex: 1 1 0;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: transparent;
+  border-radius: 9px;
+}
+.segmented > button[aria-pressed='true'],
+.segmented > button[aria-selected='true'] {
+  color: var(--text);
+  background: var(--card-bg);
+  box-shadow: 0 1px 3px var(--card-shadow);
+}
+
+/* Menu déroulant natif (<details>) : options du salon, compte. */
+details.menu { position: relative; }
+details.menu > summary { list-style: none; cursor: pointer; }
+details.menu > summary::-webkit-details-marker { display: none; }
+details.menu > .menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 2px;
+  min-width: 220px;
+  padding: 6px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px -12px var(--card-shadow);
+}
+details.menu > .menu-panel > button,
+details.menu > .menu-panel > a {
+  justify-content: flex-start;
+  width: 100%;
+}
+details.menu > .menu-panel > a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+details.menu > .menu-panel > a:hover { background: var(--soft-bg); }
+
 @media (max-width: 600px) {
-  header { gap: 0.5rem; padding: 0.25rem 0.75rem; }
-  header nav { flex-wrap: nowrap; align-items: center; gap: 0.25rem; }
-  header small { display: none; }
-  main { padding: 0.6rem; }
-  h1 { font-size: 1.6rem; }
-  h2 { font-size: 1.15rem; }
-  .card { padding: 0.9rem; }
+  :root { --fs-display: 2.125rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }

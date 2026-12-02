@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createRoom, joinError, joinRoom, newPerson, tryToJoin } from "./helpers.js";
+import { createRoom, joinError, joinRoom, newPerson, openRoomMenu, tryToJoin } from "./helpers.js";
 
 /* Actions réservées à l'hôte : changer le code, fermer le salon. */
 
@@ -9,6 +9,7 @@ test("l'hôte change le code : l'ancien ne marche plus, les participants suivent
   await joinRoom(sam, oldCode, "Sam");
   page.on("dialog", (dialog) => dialog.accept());
 
+  await openRoomMenu(page);
   await page.getByRole("button", { name: "Changer le code" }).click();
 
   await expect(page.locator(".code")).not.toHaveText(oldCode);
@@ -27,6 +28,7 @@ test("l'hôte ferme le salon : tout le monde revient à l'accueil avec un messag
   await joinRoom(sam, code, "Sam");
   page.on("dialog", (dialog) => dialog.accept());
 
+  await openRoomMenu(page);
   await page.getByRole("button", { name: "Fermer le salon" }).click();
 
   await expect(page).toHaveURL(/\/$/);

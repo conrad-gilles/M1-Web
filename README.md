@@ -3,7 +3,8 @@
 Une « watch party » : un participant ajoute un fichier audio ou vidéo,
 partage le **code du salon**, et tout le monde lit le même média au même
 instant. Lecture, pause et déplacement sont synchronisés, sans compte :
-un nom d'affichage suffit.
+un nom d'affichage suffit. Un compte facultatif ajoute une bibliothèque perso
+et un profil (voir « Comptes » plus bas).
 
 Projet du cours Technologies Web (M1 Informatique), construit à partir de
 l'application des TP. Les TP eux-mêmes restent sur la branche `main`.
@@ -79,19 +80,21 @@ les courtes vidéos de `e2e/fixtures/` (MP4, MKV, AVI, son silencieux) pour la v
 
 ### Disposition
 
-Dans un salon, la barre du salon (code, actions, participants) occupe
-l'en-tête, à la place du nom du site. Sur ordinateur, le premier écran montre
-ensuite le lecteur (la moitié de la largeur), la discussion et les **fichiers
-par participant** (un quart chacun) : une arborescence avec une branche par
+Dans un salon, la barre du salon (code, participants, « Copier le lien »,
+« Quitter » et, pour l'hôte, un menu ⋯ avec « Changer le code » et « Fermer le
+salon ») occupe l'en-tête, à la place du nom du site. Sur ordinateur, le
+premier écran montre le lecteur (le reste de la largeur) et la discussion
+(380 px, à la même hauteur). Dessous, à parts égales : l'ajout d'un média et
+les **fichiers par participant** : une arborescence avec une branche par
 participant (en ligne ou non) et ce qu'il a ajouté (envoyé, fichier local,
-partage direct), dans ses dossiers ; recherche, tout déplier / replier, un
-clic lance le fichier pour tout le salon (un partage direct dont l'auteur est
-parti est grisé). Ces cases sont côte à côte, à la même
-hauteur ; l'ajout d'un média et la liste des médias sont juste en dessous (la
-page défile). Le cadre de la vidéo a toujours la même taille : 16:9 (1080p),
-la moitié de la largeur de l'écran sur ordinateur, sans
-dépasser la hauteur de la fenêtre ; une vidéo d'autres proportions y tient en
-entier, réduite. En plein écran, elle occupe tout l'écran. Les trois façons d'ajouter un média
+partage direct), dans ses dossiers. Recherche, tout déplier / replier ; un
+clic sur un fichier le lance pour tout le salon (un partage direct dont
+l'auteur est parti est grisé) ; à côté, **télécharger** (fichier envoyé, ou
+directement depuis l'appareil d'un autre participant) et **supprimer**. Le
+cadre de la vidéo est en 16:9, sans dépasser la hauteur de la fenêtre ; une
+vidéo d'autres proportions y tient en entier, réduite. Lecteur vide : trois
+étapes pour commencer, et le panneau d'ajout est mis en avant. En plein
+écran, la vidéo occupe tout l'écran. Les trois façons d'ajouter un média
 sont des onglets : **Envoyer** (upload), **Fichier local** et **En direct
 (P2P)**. Dans chacun, choisir le fichier ou le dossier suffit : l'envoi,
 l'ajout ou le partage commence aussitôt (titre facultatif, à remplir avant ;
@@ -128,7 +131,7 @@ La carte **« Discussion »** du salon permet d'écrire aux autres participants
 en temps réel (Entrée pour envoyer). Un arrivant voit les 200 derniers
 messages ; la discussion est gardée en mémoire par le serveur (vidée à son
 redémarrage). 500 caractères au plus par message, 5 messages en 5 s au plus.
-**Images et GIF** : bouton 🖼 à côté du champ, ou coller une image dans le
+**Images et GIF** : bouton image à côté du champ, ou coller une image dans le
 champ ; le texte saisi sert de légende. Les photos sont réduites à 1280 px par
 le navigateur, un GIF part tel quel (2 Mo au plus). Les images passent par la
 connexion du salon, sans stockage : le serveur en garde 10 Mo par salon pour
@@ -138,11 +141,78 @@ et on y écrit sans quitter le plein écran. Le bouton « Discussion » des
 contrôles la masque ; les messages des autres apparaissent alors quelques
 secondes en haut à droite de la vidéo, puis s'effacent.
 
+### Comptes (facultatifs)
+
+Sans compte, tout marche comme avant : on crée et rejoint un salon avec un
+code et un nom. Un compte se crée avec un **pseudo et un mot de passe**,
+depuis le lien discret « Se connecter » de l'en-tête (page `/account`, deux
+onglets : « Se connecter » et « Créer un compte »).
+
+- **Pseudo :** 3 à 20 caractères (lettres sans accent, chiffres, `_`, `-`),
+  sans tenir compte des majuscules. **Mot de passe :** 8 caractères au moins,
+  à confirmer à la création.
+- **Il n'y a pas d'email :** un mot de passe oublié ne peut pas être récupéré.
+- **Connecté**, l'en-tête montre le menu du compte : une pastille (l'initiale
+  sur la couleur choisie) et le nom, qui ouvrent « Ma médiathèque »,
+  « Mon profil » et « Se déconnecter ». Sur téléphone, la pastille seule.
+- **La session est un cookie protégé**, illisible par le JavaScript de la
+  page, valable 30 jours. Elle est distincte de la session du salon : se
+  connecter ou se déconnecter ne fait pas quitter un salon.
+- Après « Se connecter » depuis un salon (ou une page réservée aux comptes),
+  on revient où l'on était.
+- **Dans un salon :** connecté, le nom de son profil est proposé à l'entrée
+  (il reste modifiable), et un **✓** à côté de son nom montre aux autres
+  qu'on est entré avec un compte. Les invités n'ont pas de ✓.
+- **« Mon profil »** (`/profile`) : changer son nom affiché et la couleur de
+  sa pastille, changer son mot de passe (ce qui déconnecte ses autres
+  navigateurs) ou supprimer son compte (définitif, aussi accessible depuis le
+  bas de « Ma médiathèque »). Ces deux dernières actions demandent le mot de
+  passe actuel. Le pseudo, lui, ne change pas.
+
+**Ma médiathèque** (`/library`, depuis le menu du compte) garde vos médias
+d'un salon à l'autre, en deux listes avec recherche :
+
+- **Dans le cloud** : les fichiers envoyés (2 Go par compte, l'espace utilisé
+  est affiché ; MOV/AVI/MKV convertis comme dans un salon).
+- **Fichiers locaux** : seuls le nom, la taille et la durée sont gardés. Le
+  navigateur ne donne jamais l'emplacement exact d'un fichier : pour lire un
+  fichier local, on le choisit de nouveau dans le salon.
+- Chaque élément se **renomme** (le crayon) ou se **supprime** ; pendant
+  qu'un salon est ouvert, « Ajouter au salon » l'y ajoute directement.
+- **Dans un salon**, l'onglet « Mon compte » du panneau d'ajout ajoute un
+  élément en un clic, **sans renvoyer le fichier** ; il est rangé chez vous
+  dans « Fichiers par participant ». Dans l'onglet « Envoyer », la case
+  « Garder aussi dans ma bibliothèque » (à cocher avant de choisir le
+  fichier) garde le fichier envoyé.
+- **Fermer un salon ne supprime pas** les fichiers de votre médiathèque.
+  Supprimer un élément le retire aussi des salons où vous l'aviez ajouté ; le
+  renommer ne change pas les copies déjà ajoutées.
+
+Détails de sécurité (limites d'essais, réponses, cookie) : voir
+[API_CONTRACT.md](Documentation/API_CONTRACT.md), section « Comptes ».
+
 ### Mode clair / sombre
 
-Le bouton 🌙 / ☀️ de l'en-tête passe l'interface en mode sombre ou clair. À la
-première visite, elle suit la préférence du système ; ensuite, le choix est
-retenu. Les couleurs sont des variables CSS (`frontend/src/styles.css`).
+Le bouton lune / soleil de l'en-tête passe l'interface en mode sombre ou
+clair. À la première visite, elle suit la préférence du système ; ensuite, le
+choix est retenu. Le bouton **palette** à côté choisit au hasard une autre
+couleur d'accent parmi six (vert par défaut, bleu, violet, rose, orange,
+cyan), elle aussi retenue. Couleurs, typographie (Inter, Space Grotesk,
+JetBrains Mono), espacements et rayons sont des variables CSS
+(`frontend/src/styles.css`) ; les icônes sont des SVG dessinés dans
+`frontend/src/app/shared/icons/icon.ts`.
+
+### Comptes facultatifs (aperçu)
+
+Un compte n'est **jamais obligatoire** : sans compte, tout fonctionne comme
+avant. Pour l'instant, seule l'**interface** existe, pour la parcourir : le
+lien « Se connecter » de l'en-tête, la page `/account` (connexion ou
+création, sans e-mail), le menu du compte, « Ma médiathèque » (`/library` :
+médias dans le cloud, fichiers locaux mémorisés) et l'onglet « Mon compte »
+du salon. **Rien n'est envoyé au serveur** : un compte et une médiathèque
+d'exemple sont gardés dans le navigateur (n'importe quel identifiant est
+accepté). Le reste à construire est décrit dans
+`SharingPlatformProjectClaude.md` (§11.1).
 
 ### Langues : français et anglais
 

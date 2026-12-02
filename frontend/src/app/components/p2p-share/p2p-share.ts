@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { I18nService } from '../../shared/i18n/i18n.service';
+import { IconComponent } from '../../shared/icons/icon';
 import { ProbedFile, matchFolder, readFolder } from '../../shared/local-media/local-folder';
 import { LocalFileInfo, formatDuration } from '../../shared/local-media/local-media';
 import { Media } from '../../shared/models/media.model';
@@ -18,7 +19,7 @@ import { RoomSessionService } from '../../shared/services/room-session.service';
  */
 @Component({
   selector: 'app-p2p-share',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, IconComponent],
   templateUrl: './p2p-share.html',
   styleUrl: '../media-library/media-library.css',
 })

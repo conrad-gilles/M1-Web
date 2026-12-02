@@ -17,8 +17,9 @@ commands, peer to peer, so no file has to be hosted at all.
 
 **Goals (v1)**
 - Upload audio, then video, once; files are stored in a single place.
-- Rooms joined with a **simple code, no accounts**: the host creates a room and shares its code; anyone
-  who enters it joins with just a display name and can play the room's media.
+- Rooms joined with a **simple code, no account needed**: the host creates a room and shares its code;
+  anyone who enters it joins with just a display name and can play the room's media. Accounts are
+  optional (December 2026, §10): they add a personal library and a profile, never a requirement.
 - **Everything synced:** when anyone plays, pauses or seeks, everyone sees it and follows (§5).
 - Progressive streaming with seeking.
 - Synchronized playback in a room, within about 0.5 s between participants in different places.
@@ -74,12 +75,14 @@ commands, peer to peer, so no file has to be hosted at all.
 ```
 
 - The API stores metadata and room state. Files live in object storage.
-- **No accounts.** The host creates a room and gets a short code (6 characters, for example `K7P2QX`,
+- **No account needed** (accounts are optional, §10). The host creates a room and gets a short code (6 characters, for example `K7P2QX`,
   without look-alike characters such as `0`/`O`). Others join with the code and a display name. The
   server then gives each browser a signed **room token**, scoped to that room, which it uses for the API,
   the WebSocket and media URLs. The host's browser also keeps a secret host token.
 - Media belongs to a **room**, not to a person. When a room has been inactive for a while (for example
   24 h), it expires and its files are deleted from storage, which keeps the free 10 GB from filling up.
+  Exception: a media added from an account's personal library points to the library's file, which
+  stays until it is deleted from the library (§11.1).
 - The browser streams **directly from storage** with a short-lived signed URL. The Node server never
   relays the media bytes, so it uses no bandwidth on the API host.
 - Sync messages travel through the server over a WebSocket. The server is the single source of truth.
@@ -422,12 +425,20 @@ Sources: [Render Blueprint reference](https://render.com/docs/blueprint-spec),
 
 ## 8. Security and privacy
 
-- **Access rule (no accounts):** knowing the room code is what grants access. A browser may stream a
+- **Access rule (no account needed):** knowing the room code is what grants access. A browser may stream a
   file only with a room token for the room that contains it, checked on the server. This replaces the
   current `ownerId` filtering.
 - **Room codes are short, so they must be hard to guess by brute force:** limit join attempts per IP
   address, let rooms expire after inactivity, and let the host change the code if it leaks. Anyone with
-  the code can join; that is the intended trade-off of "no accounts".
+  the code can join; that is the intended trade-off of "no account needed".
+- **Optional accounts** (details in `Documentation/API_CONTRACT.md`, « Comptes » and « Bibliothèque
+  perso »): passwords hashed with bcrypt (12 rounds), never logged nor returned; session in an
+  `HttpOnly`, `SameSite=Lax` cookie (`Secure` over HTTPS) holding a `typ: "user"` JWT, separate from the
+  room token; state-changing JSON routes refuse other content types and multipart uploads refuse
+  `Sec-Fetch-Site: cross-site` (CSRF); the same 401 for an unknown username and a wrong password, with a
+  decoy bcrypt compare so timing reveals nothing; failed logins limited per IP and per username; the
+  current password is required to change it or delete the account; another account's library item
+  answers 404; the ✓ badge in rooms comes from the verified cookie, never from the request body.
 - **Media URLs:** short-lived and scoped to a single file. If the URL expires during playback, the next
   Range request fails and playback stops once the buffer is empty. The lifetime must cover the media
   duration plus a margin, or the client must refresh the URL.
@@ -513,7 +524,7 @@ for demos of phases 3.1 to 3.3; if it becomes annoying, do phase 3.4 earlier.
 | Media per room | **No maximum** (November 2026; it used to be 20), for uploads and local entries alike. The free storage is the only limit: a full storage gives a clear `507`, and a folder upload warns beforehand that it uses the shared free storage. |
 | Local folder matching | **Same folder name, then same file path and same duration** (within 1 s). Files the room does not have yet are added; files with a different duration are reported, not synced. |
 | Local file matching (server version) | **Same duration only, within 1 s** (November 2026): name, size and format may differ. Local files are a separate option next to uploads, played by the same room player and synced over the same Socket.IO protocol. |
-| Accounts | **None, in both versions.** The host shares a simple room code; others join with it and a display name (§4). |
+| Accounts | **Optional** (decided 1 December 2026; until then: none). Rooms are still created and joined with a code and a display name, without an account (§4). An account (username + password, no email, so a forgotten password cannot be recovered) adds a personal media library (2 GB per account; for local files, the name, path inside the folder, size and duration, since browsers never give a file's full path) and an optional profile (display name, initial on a coloured circle). Reason: let regular users keep their media between rooms without uploading them again. |
 | Seeking | **When one person seeks, everyone follows**, with a notice showing who did it (§5 rule 7). |
 | P2P architecture | **Completely serverless** in the future: no server run by the project (§4). |
 | Formats | Browser-native formats on the server; **MOV, AVI and MKV converted to MP4 in the uploader's browser** with `ffmpeg.wasm`, not on the server, to stay on Render's free tier (§6). |
@@ -522,6 +533,12 @@ for demos of phases 3.1 to 3.3; if it becomes annoying, do phase 3.4 earlier.
 | Free limit reached (B2, Atlas, Render) | **Do nothing, or show an error message.** Never pay (§2). |
 | Copyright | **Nothing for now**, the project is too small (§8). |
 | Demo account (`demo@example.com`) | **Removed** with the account system in phase 3.2. |
+| Interface design | **Redesign from a Claude Design handoff** (December 2026), with the same stack: Angular, plain CSS with tokens in `styles.css`, Media Chrome; no UI framework or new npm dependency. Light header, Inter / Space Grotesk / JetBrains Mono (Google Fonts), inline SVG icons instead of emoji, one button hierarchy (`.btn-primary`, `-secondary`, `-outline`, `-ghost`, `.danger`, `.btn-icon`), drop zones over the real file inputs. |
+| Room media list | **Replaced by the file tree** (December 2026): play, download (server or direct P2P) and delete now sit on each file of "Files per participant", next to the add panel; the paginated list duplicated it. Everyone can still delete any media (the backend has no other rule). |
+| Accent colour | **Random pick from a fixed list of six** (green by default, blue, violet, pink, orange, cyan), each defined for both themes, remembered in `localStorage`. A truly random colour often fails text contrast. |
+
+| Account pages after the redesign | **The redesign's screens, on the `comptes` server side** (December 2026, merge of `sharing-platform` into `sharing-platform-gilles`). `/account` (sign in / create, one page with two tabs, password confirmation and the server's rules), `/library` (« Ma médiathèque » : cloud and local files in two lists, each paged, with rename) and `/profile` (display name, avatar colour, password, account deletion, restyled with the redesign's tokens). They replace `/connexion`, `/inscription`, `/bibliotheque` and `/profil`. The header uses the redesign's account menu; the room's add panel keeps the « Mon compte » tab (it replaces « Ma bibliothèque »). Avatar colours map onto the six participant colours (`--avatar-1…6`). |
+| Library additions for that design | `GET /api/library?source=upload` (or `local`) (one list per section) and `PATCH /api/library/:id` (rename). Media added from a library are stored under the participant who adds them (`addedBy`), so they appear in « Files per participant ». The mock-up's per-device states (« access needed », « other device », « Find the file… ») are **not built**: they need `FileSystemFileHandle` storage, left for later. |
 
 **Still open (for later)**
 - Maximum room size. It drives the P2P topology: a full mesh (everyone connected to everyone) is fine
@@ -550,7 +567,9 @@ variables are set; the round trip was checked against the real bucket. The five 
 set on Render since 30 November 2026; checked in production: upload, presigned URL (200, Range 206),
 CORS for the Render origin, download, and the file removed from the bucket when the room is deleted.
 Phases 3.5 to 3.7 are partly done (video types, in-browser conversion,
-see below).
+see below). **Optional accounts are implemented (December 2026, branch `comptes`, steps 1 to 6 below):**
+sign-up and login, profile, password change and account deletion, accounts shown in rooms (✓), and the
+personal library (server and interface).
 
 | Item | Where |
 |---|---|
@@ -558,6 +577,12 @@ see below).
 | CI workflow | `.github/workflows/ci.yml` |
 | 3.1 `Media` model, storage module (local disk), signed streaming URLs, redacted logs | `backend/src/models/Media.js`, `backend/src/storage/`, `backend/src/routes/mediaRoutes.js`, `backend/src/middleware/httpLogger.js` |
 | 3.2 Rooms, room tokens, host token, expiry, accounts removed | `backend/src/models/Room.js`, `backend/src/routes/roomRoutes.js`, `backend/src/services/roomService.js`, `backend/src/middleware/roomAuth.js` |
+| Optional accounts, step 1 (branch `comptes`, December 2026): `User` model (collection `accounts`, username unique without case, bcrypt 12 rounds, `tokenVersion`), `/api/auth` register / login / logout / me, session in an `HttpOnly` `SameSite=Lax` cookie (`Secure` over HTTPS) holding a `typ: "user"` JWT, JSON-only POSTs against CSRF, same 401 for unknown username and wrong password (decoy bcrypt compare, so timing does not reveal usernames), failed logins limited per IP and per username, registrations per IP | `backend/src/models/User.js`, `backend/src/routes/authRoutes.js`, `backend/src/services/authService.js`, `backend/src/middleware/userAuth.js`, `backend/test/auth*.test.js` |
+| Optional accounts, step 2: `AuthService` (signal of the logged-in user, session checked at start-up), one `AuthPageComponent` for `/connexion` and `/inscription` (same rules as the server checked before sending, password confirmation, no-recovery warning, `?retour=` kept but only for paths of this site, against open redirects), header with « Se connecter » or avatar + name + « Se déconnecter » (icons on phones, header may wrap to two lines). The room interceptors ignore `/api/auth/*`: a guest's 401 there no longer kicks them out of their room. Help text and errors are outside the field labels and linked with `aria-describedby` | `frontend/src/app/shared/services/auth.service.ts`, `components/auth-page/`, `components/app/`, `shared/interceptors/`, `e2e/tests/comptes.spec.js` |
+| Optional accounts, step 3: « Mon compte » (`/profil`, behind `authGuard`, which waits for the session check so a direct link is not bounced to the login page): `PATCH /api/auth/me` (display name, avatar colour; everything validated before anything is saved; the username never changes), `POST /api/auth/password` (current password required, `tokenVersion + 1` closes every other session, this one gets a new cookie), `DELETE /api/auth/me` (current password + a checkbox). A wrong current password is a `403` and counts as a failed login. `AvatarComponent` shared by the header and the profile page | `backend/src/routes/authRoutes.js`, `backend/test/account.test.js`, `components/profile-page/`, `components/avatar/`, `shared/guards/auth.guard.ts`, `e2e/tests/profil.spec.js` |
+| Optional accounts, step 4: accounts in rooms. Creating or joining a room reads the session cookie (`optionalUser`): the participant stores `userId`, and everyone sees only `account: true` (a ✓ badge) in the room, `GET /rooms/current` and `room:participants`; the account id is never shown, and `account`/`userId` sent in the body are ignored. An invalid or stale cookie still lets the person in, as a guest. The home page pre-fills both name fields with the profile's display name (a typed name is kept). Names stay free | `backend/src/models/Room.js`, `backend/src/routes/roomRoutes.js`, `backend/src/sync/presence.js`, `backend/test/roomAccounts.test.js`, `components/room-page/`, `components/home-page/` |
+| Optional accounts, step 5: personal library, server side. `LibraryItem` (collection `library`): uploaded files (stored by the storage module) or local files (name or path inside the chosen folder, size, last modified, duration). `/api/library` list (search, used space), upload (2 GB per account, checked from `Content-Length` before Multer writes, then exactly; cross-site `Sec-Fetch-Site` refused), local declaration, delete, add to a room (the room's `Media` gets `libraryItemId` and points to the **same** file; the id is never shown to the room). Deletion rules: deleting a room (host or expiry) or the room's copy keeps the library file; deleting the item removes its file and its copies in every room; deleting the account removes its whole library | `backend/src/models/LibraryItem.js`, `backend/src/routes/libraryRoutes.js`, `backend/src/services/libraryService.js`, `backend/src/services/roomService.js`, `backend/test/library.test.js` |
+| Optional accounts, step 6: personal library, interface. Page « Ma bibliothèque » (`/bibliotheque`, behind `authGuard`): used space, search, upload (MOV/AVI/MKV converted in the browser as in a room), local file kept with its name, size, last modified and duration (probed in the browser), delete with confirmation. In a room, a fourth tab « Ma bibliothèque » (logged-in only) adds an item in one click, and the upload tab gets « Garder aussi dans ma bibliothèque » (upload to the library, then add to the room). The « room closed » interceptor ignores a 401 « Connexion requise » (expired account session), so it no longer kicks the user out of the room | `components/library-page/`, `components/library-picker/`, `components/media-library/`, `shared/services/library.service.ts`, `shared/interceptors/room-closed.interceptor.ts`, `e2e/tests/bibliotheque.spec.js` |
 | 3.3 Socket.IO, room state, buffering rules | `backend/src/realtime.js`, `backend/src/sync/` |
 | 3.3 Clock offset, drift correction, synced player, notices | `frontend/src/app/shared/sync/`, `shared/services/sync.service.ts`, `components/sync-player/` |
 | HTTP contract, WebSocket protocol | `Documentation/API_CONTRACT.md`, `Documentation/SYNC_PROTOCOL.md` |
@@ -623,7 +648,37 @@ Choices made while implementing, to review:
     upload is not blocked (§10).
   - The converted file is uploaded as `name.mp4`, so the library shows `.mp4` as the original name.
 - **Existing data:** tracks and users created before these phases stay in their old MongoDB
-  collections and are no longer read.
+  collections and are no longer read. Accounts live in a new `accounts` collection.
+- **Accounts (December 2026):**
+  - No email, so no address check and no password recovery: the sign-up page says so.
+  - Usernames are unique without case and can never change; display names are free (a guest may
+    use an account's name; the ✓ badge tells them apart).
+  - The ✓ badge is decided when entering the room: logging out later does not remove it, and logging
+    in or out never makes anyone leave a room.
+  - A new password closes every other session (`tokenVersion`); this browser gets a new cookie.
+  - Library: 2 GB of uploaded files per account (`LIBRARY_QUOTA_MB`); local files keep their name or
+    path inside the chosen folder, size, last modified and duration, because browsers never expose a
+    file's full path, so the file is picked again when it is played. Adding an item to a room points
+    to the same file; closing or expiring the room keeps it; deleting the item removes it from every
+    room; deleting the account removes the whole library.
+
+- **Interface redesign (December 2026, Claude Design handoff):** new tokens (type, spacing, radii,
+  accent and avatar colours) in `frontend/src/styles.css`; light header with logo, FR/EN segmented
+  control, accent and theme buttons; room bar with avatar chips and a "more" menu (`<details>`) for
+  the host's actions; room grid: player | chat (380 px), then add panel | file tree (half each); dark
+  empty player with three steps; chat bubbles; drop zones; home page with an intro and one card for
+  both forms. Icons: `shared/icons/icon.ts` (hand-drawn SVG paths). The room's media list is gone: its
+  actions moved to the tree (`media-tree.ts`), unchanged (same HTTP calls and P2P download).
+- **Optional accounts merged into the redesign (December 2026).** The `comptes` server side and
+  services (`AuthService`, `LibraryService`, `authGuard`, account rules) drive the redesign's screens:
+  `components/account-page/` (`/account`), `components/library-page/` (`/library`),
+  `components/profile-page/` (`/profile`, restyled), `components/account-tab/` (room « Mon compte »
+  tab) and the header's account menu (`components/app/`). The mock-up `shared/account/` and the
+  earlier `auth-page`, `avatar` and `library-picker` components are removed. Backend additions:
+  `?source=` on `GET /api/library`, `PATCH /api/library/:id`, `addedBy` on media added from a library.
+  Still to build: per-device local-file states (remember a `FileSystemFileHandle` from
+  `showOpenFilePicker` in IndexedDB, `queryPermission` / `requestPermission` from a click; elsewhere,
+  "Find the file…" opens a file input and checks the stored name, size and duration).
 
 ## 12. Documentation to add as the project grows
 

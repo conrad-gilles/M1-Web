@@ -41,6 +41,16 @@ describe('roomTokenInterceptor', () => {
     request.flush({});
   });
 
+  it('n’envoie pas le jeton de salon aux routes de compte (elles ont leur cookie)', () => {
+    open('jeton-de-test');
+
+    http.post('/api/auth/login', {}).subscribe();
+
+    const request = controller.expectOne('/api/auth/login');
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({});
+  });
+
   it("n'ajoute pas Authorization hors d'un salon", () => {
     http.post('/api/rooms', {}).subscribe();
 

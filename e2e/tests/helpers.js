@@ -54,6 +54,12 @@ export const joinError = (page) =>
  */
 export const uploadCard = (page) => page.locator("#panel-upload");
 
+/** Ouvre le menu « Options du salon » (⋯) : changer le code, fermer le salon (hôte). */
+export async function openRoomMenu(page) {
+  await page.locator("details.more > summary").click();
+  await expect(page.locator("details.more")).toHaveAttribute("open", "");
+}
+
 /** Ouvre un onglet de « Ajouter un média » (« Envoyer », « Fichier local », « En direct (P2P) »). */
 export async function openTab(page, name) {
   const tab = page.getByRole("tab", { name, exact: true });
@@ -66,7 +72,7 @@ export async function uploadSong(page, title = "Song 1") {
   const card = uploadCard(page);
   await card.getByRole("textbox", { name: "Titre" }).fill(title);
   await card.locator('input[type="file"]:not([webkitdirectory])').setInputFiles(SONG);
-  await expect(page.locator(".media-card", { hasText: title })).toBeVisible();
+  await expect(page.locator(".tree-card .file-row", { hasText: title })).toBeVisible();
 }
 
 /** État du lecteur de la page. */
@@ -108,3 +114,46 @@ export async function seekTo(page, seconds) {
     el.dispatchEvent(new CustomEvent("mediaseekrequest", { bubbles: true, composed: true, detail: value }));
   }, seconds);
 }
+
+/* --- Comptes (facultatifs) -------------------------------------------- */
+
+export const PASSWORD = "mot-de-passe-solide";
+let accounts = 0;
+/** Pseudo unique pour la série de tests (20 caractères au plus). */
+export const uniqueUsername = (base) => `${base}${Date.now().toString(36).slice(-5)}${(accounts += 1)}`;
+
+/** Remplit et envoie le formulaire de création de compte (/account), sans attendre le résultat. */
+export async function register(page, username, password = PASSWORD) {
+  await page.goto("/account");
+  await page.getByRole("tab", { name: "Créer un compte" }).click();
+  await page.getByLabel("Nom d’utilisateur").fill(username);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(password);
+  await page.getByLabel("Confirmer le mot de passe").fill(password);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+}
+
+/** Remplit et envoie le formulaire de connexion (/account), sans attendre le résultat. */
+export async function login(page, username, password = PASSWORD) {
+  await page.goto("/account");
+  await fillLogin(page, username, password);
+}
+
+/** Remplit et envoie le formulaire de connexion de la page ouverte. */
+export async function fillLogin(page, username, password = PASSWORD) {
+  await page.getByLabel("Nom d’utilisateur").fill(username);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(password);
+  await page.locator("form").getByRole("button", { name: "Se connecter" }).click();
+}
+
+/** Menu du compte dans l'en-tête (connecté). */
+export const accountMenu = (page) => page.locator("header .account-menu");
+
+/** Ouvre le menu du compte et choisit une entrée (« Ma médiathèque », « Mon profil », « Se déconnecter »). */
+export async function accountMenuItem(page, name) {
+  const menu = accountMenu(page);
+  if ((await menu.getAttribute("open")) === null) await menu.locator("summary").click();
+  await menu.locator(".menu-panel").getByText(name, { exact: true }).click();
+}
+
+/** Lien discret « Se connecter » de l'en-tête (déconnecté). */
+export const signInLink = (page) => page.locator("header").getByRole("link", { name: "Se connecter" });

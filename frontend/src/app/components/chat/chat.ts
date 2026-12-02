@@ -2,6 +2,7 @@ import { Component, ElementRef, OnDestroy, effect, inject, signal, untracked, vi
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ImageError, prepareChatImage } from '../../shared/chat/prepare-image';
 import { I18nService } from '../../shared/i18n/i18n.service';
+import { IconComponent } from '../../shared/icons/icon';
 import { ChatMessage } from '../../shared/models/chat-message.model';
 import { RoomSessionService } from '../../shared/services/room-session.service';
 import { SyncService } from '../../shared/services/sync.service';
@@ -17,7 +18,7 @@ export const MAX_CHAT_LENGTH = 500;
  */
 @Component({
   selector: 'app-chat',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, IconComponent],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
 })

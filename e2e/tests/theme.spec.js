@@ -17,7 +17,7 @@ test("le bouton passe en mode sombre, le choix reste après rechargement, puis r
 
   await page.getByRole("button", { name: "Mode sombre" }).click();
   const dark = await colors(page);
-  expect(dark).toEqual({ theme: "dark", page: "rgb(15, 23, 20)", card: "rgb(24, 35, 31)", text: "rgb(227, 238, 233)" });
+  expect(dark).toEqual({ theme: "dark", page: "rgb(12, 18, 16)", card: "rgb(20, 28, 25)", text: "rgb(229, 238, 233)" });
 
   await page.reload();
   expect((await colors(page)).theme).toBe("dark");
@@ -31,4 +31,19 @@ test("système en mode sombre : l'application démarre en sombre", async ({ brow
   await page.goto("/");
 
   expect((await colors(page)).theme).toBe("dark");
+});
+
+test("le bouton palette change la couleur d'accent, retenue après un rechargement", async ({ page }) => {
+  await page.goto("/");
+  const accent = () => page.evaluate(() => document.documentElement.dataset.accent);
+  expect(await accent()).toBe("green");
+
+  await page.getByRole("button", { name: "Changer la couleur d’accent" }).click();
+  const chosen = await accent();
+  expect(chosen).not.toBe("green");
+  const color = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+  expect(color).not.toBe("#17785b");
+
+  await page.reload();
+  expect(await accent()).toBe(chosen);
 });

@@ -46,8 +46,9 @@ describe('LocalMediaComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('est une carte distincte de l’upload, qui explique que rien n’est envoyé', () => {
-    expect(root().querySelector('h2')?.textContent).toBe('Synchroniser un fichier local');
+  it('est distincte de l’upload, explique que rien n’est envoyé, et offre une zone de dépôt', () => {
+    expect(root().querySelector('label.dropzone input[type="file"]:not([webkitdirectory])')).not.toBeNull();
+    expect(root().querySelector('label.folder-pick input[webkitdirectory]')).not.toBeNull();
     expect(root().textContent).toContain('Rien n\'est envoyé');
     // Pas de bouton à cliquer : choisir le fichier suffit.
     expect(root().textContent).toContain('ajouté au salon dès que vous le choisissez');

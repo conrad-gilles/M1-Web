@@ -25,7 +25,7 @@ test("chacun sa branche, ses fichiers ; un clic lance le fichier pour tout le sa
 
   // Chez Sam : sa branche d'abord (« vous »), puis celle d'Alex.
   const tree = sam.locator("app-media-tree");
-  await expect(tree.locator(".row.user .label")).toHaveText([/Sam\s*vous/, "Alex"]);
+  await expect(tree.locator(".row.user .label")).toHaveText([/Sam\s*\(vous\)/, /^\s*Alex\s*$/]);
   await expect(branch(sam, "Sam").locator(".row.file")).toContainText("Film de Sam");
   await expect(branch(sam, "Sam").locator(".row.file")).toContainText("local");
   await expect(branch(sam, "Alex").locator(".row.file")).toContainText("Morceau d'Alex");

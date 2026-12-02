@@ -1,0 +1,87 @@
+:host { display: block; }
+
+.account {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) var(--space-8);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  margin-bottom: var(--space-4);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-8);
+}
+
+.form-card {
+  display: grid;
+  flex: 1 1 360px;
+  gap: var(--space-4);
+  max-width: 480px;
+  padding: var(--space-7);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 24px 48px -24px var(--card-shadow);
+}
+
+.form-card .pill { justify-self: start; }
+
+h1 { margin: 0; font-size: var(--fs-h1); line-height: 1.15; }
+
+form { display: grid; }
+
+.password { position: relative; display: block; }
+.password input { width: 100%; padding-right: 52px; }
+.password .eye { position: absolute; top: 0; right: 0; color: var(--text-muted); }
+
+.form-card .message { margin: 0 0 var(--space-3); }
+.submit { width: 100%; }
+
+/* Aide et erreur d'un champ, juste sous lui. */
+.field-help { margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
+.field-error { margin: calc(-1 * var(--space-2)) 0 var(--space-3); font-size: var(--fs-small); color: var(--error-fg); }
+
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  font-weight: 600;
+  color: var(--accent-fg);
+  text-decoration: none;
+  background: var(--accent);
+  border-radius: var(--radius);
+}
+
+.benefits { flex: 1 1 300px; max-width: 420px; padding-top: var(--space-4); }
+.benefits h2 { margin: 0 0 var(--space-4); font-size: 1.25rem; }
+.benefits ul { display: grid; gap: var(--space-4); margin: 0 0 var(--space-6); padding: 0; list-style: none; }
+.benefits li { display: flex; align-items: flex-start; gap: var(--space-3); font-size: var(--fs-body); line-height: 1.5; }
+.benefits .icon-tile { width: 32px; height: 32px; border-radius: 9px; }
+
+.note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+@media (max-width: 600px) {
+  .account { padding: var(--space-4) var(--space-3) var(--space-7); }
+  .columns { gap: var(--space-6); }
+  .form-card { padding: var(--space-5); }
+}

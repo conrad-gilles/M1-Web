@@ -1,17 +1,20 @@
 <article class="card tree-card">
   <h2>{{ t('tree.title') }}</h2>
 
-  <input
-    type="search"
-    class="search"
-    [placeholder]="t('tree.search')"
-    [attr.aria-label]="t('tree.search')"
-    [value]="query()"
-    (input)="onSearch($event)"
-  />
+  <label class="search-field">
+    <span class="visually-hidden">{{ t('tree.search') }}</span>
+    <app-icon class="search-icon" name="search" [size]="16" />
+    <input
+      type="search"
+      class="search"
+      [placeholder]="t('tree.search')"
+      [value]="query()"
+      (input)="onSearch($event)"
+    />
+  </label>
   <div class="tools">
-    <button type="button" (click)="expandAll()">{{ t('tree.expandAll') }}</button>
-    <button type="button" (click)="collapseAll()">{{ t('tree.collapseAll') }}</button>
+    <button type="button" class="btn-ghost link" (click)="expandAll()">{{ t('tree.expandAll') }}</button>
+    <button type="button" class="btn-ghost link" (click)="collapseAll()">{{ t('tree.collapseAll') }}</button>
   </div>
 
   @if (error()) {
@@ -39,27 +42,76 @@
     [attr.aria-selected]="node.type === 'file' ? node.media.id === activeMediaId() : null"
   >
     @if (node.type === 'file') {
-      <button
-        type="button"
-        class="row file"
-        [class.active]="node.media.id === activeMediaId()"
-        [class.unavailable]="node.unavailable"
-        [disabled]="node.unavailable"
-        [title]="node.unavailable ? t('tree.unavailableHint') : t('tree.play', { title: node.label })"
-        (click)="play(node)"
-      >
-        <span class="icon" aria-hidden="true">{{ node.media.kind === 'video' ? '🎬' : '🎵' }}</span>
-        <span class="label">{{ node.label }}</span>
-        @if (node.unavailable) {
-          <span class="tag off">{{ t('tree.unavailable') }}</span>
-        } @else {
-          <span [class]="'tag ' + node.media.source">{{ sourceLabel(node.media) }}</span>
-        }
-      </button>
+      <!-- Un bouton ne contient pas d'autres boutons : la ligne les met côte à côte. -->
+      <div class="file-row" [class.active]="node.media.id === activeMediaId()">
+        <button
+          type="button"
+          class="row file"
+          [class.active]="node.media.id === activeMediaId()"
+          [class.unavailable]="node.unavailable"
+          [disabled]="node.unavailable"
+          [title]="node.unavailable ? t('tree.unavailableHint') : t('tree.play', { title: node.label })"
+          (click)="play(node)"
+        >
+          <app-icon class="kind" [name]="node.media.kind === 'video' ? 'film' : 'music'" [size]="16" />
+          <span class="file-text">
+            <span class="label">{{ node.label }}</span>
+            <small class="meta">{{ meta(node.media) }}</small>
+          </span>
+          @if (node.unavailable) {
+            <span class="tag off">{{ t('tree.unavailable') }}</span>
+          } @else if (node.media.id === activeMediaId()) {
+            <span class="badge" role="status"><app-icon name="equalizer" [size]="14" /> {{ t('library.inPlayer') }}</span>
+          } @else {
+            <span [class]="'tag ' + node.media.source">{{ sourceLabel(node.media) }}</span>
+          }
+        </button>
+        <span class="media-actions">
+          @if (node.media.source === 'upload') {
+            <button
+              type="button"
+              class="download btn-icon btn-ghost"
+              (click)="download(node.media)"
+              [attr.title]="t('library.downloadTitle', { title: node.label })"
+              [attr.aria-label]="t('library.downloadTitle', { title: node.label })"
+            >
+              <app-icon name="download" />
+            </button>
+          } @else if (canP2pDownload(node.media)) {
+            <!-- Fichier d'un autre participant : téléchargé directement depuis son appareil. -->
+            <button
+              type="button"
+              class="download p2p btn-icon btn-ghost"
+              (click)="p2pDownload(node.media)"
+              [disabled]="p2pDownloading() !== null"
+              [attr.title]="t('library.p2pDownloadTitle', { title: node.label, name: ownerName(node.media) })"
+              [attr.aria-label]="t('library.p2pDownloadTitle', { title: node.label, name: ownerName(node.media) })"
+            >
+              <app-icon name="download" />
+            </button>
+          } @else {
+            <span class="action-spacer" aria-hidden="true"></span>
+          }
+          <button
+            type="button"
+            class="danger btn-icon"
+            (click)="remove(node.media)"
+            [disabled]="deletingId() !== null"
+            [attr.title]="t('library.deleteTitle', { title: node.label })"
+            [attr.aria-label]="t('library.deleteTitle', { title: node.label })"
+          >
+            <app-icon name="trash" />
+          </button>
+        </span>
+      </div>
     } @else {
       <button type="button" class="row branch" [class.user]="node.type === 'user'" (click)="toggle(node)">
-        <span class="chevron" [class.open]="isOpen(node)" aria-hidden="true">▸</span>
-        <span class="icon" aria-hidden="true">{{ node.type === 'folder' ? '📁' : node.type === 'user' ? '👤' : '🗂️' }}</span>
+        <app-icon class="chevron" [class.open]="isOpen(node)" name="chevron" [size]="16" />
+        @if (node.type === 'user') {
+          <span [class]="avatarClass(node.user.id)" aria-hidden="true">{{ initialOf(node.label) }}</span>
+        } @else {
+          <app-icon class="kind" name="folder" [size]="16" />
+        }
         <span class="label">
           @if (node.type === 'others') {
             {{ t('tree.others') }}
@@ -67,11 +119,12 @@
             {{ node.label }}
           }
           @if (node.user?.me) {
-            <span class="you">{{ t('tree.you') }}</span>
+            <span class="you">({{ t('tree.you') }})</span>
           }
         </span>
         @if (node.user) {
-          <span class="tag" [class.on]="node.user.online" [class.off]="!node.user.online">
+          <span class="presence" [class.on]="node.user.online" [class.off]="!node.user.online">
+            <span class="dot" aria-hidden="true"></span>
             {{ node.user.online ? t('tree.online') : t('tree.offline') }}
           </span>
         } @else {

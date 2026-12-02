@@ -1,35 +1,75 @@
 <header [class.room]="slot.content()">
+  <!-- Logo : retour à l'accueil. Dans un salon, il remplace le lien « Accueil ». -->
+  <a class="brand" routerLink="/" [attr.aria-label]="slot.content() ? t('app.home') : null">
+    <span class="logo"><app-icon name="play" [filled]="true" [size]="14" /></span>
+    @if (!slot.content()) {
+      <b>Sharing Platform</b>
+    }
+  </a>
+
   @if (slot.content(); as content) {
-    <!-- Dans un salon : code, actions et participants (on sait déjà sur quel site on est). -->
+    <!-- Dans un salon : code, participants et actions (on sait déjà sur quel site on est). -->
     <div class="slot"><ng-container *ngTemplateOutlet="content" /></div>
-  } @else {
-    <div>
-      <b>Sharing Platform </b>
-      <small>{{ t('app.tagline') }}</small>
-    </div>
   }
+
   <nav [attr.aria-label]="t('app.nav')">
-    <a routerLink="/">{{ t('app.home') }}</a>
-    @if (session(); as current) {
-      @if (!slot.content()) {
+    @if (!slot.content()) {
+      <a class="home-link" routerLink="/">{{ t('app.home') }}</a>
+      @if (session(); as current) {
         <a class="room-link" [routerLink]="['/rooms', current.code]">{{ t('app.room', { code: current.code }) }}</a>
       }
     }
-    <span class="language" role="group" [attr.aria-label]="t('app.language')">
+    <span class="language segmented" role="group" [attr.aria-label]="t('app.language')">
       <button type="button" [attr.aria-pressed]="language() === 'fr'" (click)="i18n.use('fr')" lang="fr">FR</button>
       <button type="button" [attr.aria-pressed]="language() === 'en'" (click)="i18n.use('en')" lang="en">EN</button>
     </span>
+    <!-- Couleur d'accent : une autre couleur de la liste, au hasard. -->
+    <button
+      type="button"
+      class="accent-toggle btn-icon btn-outline"
+      (click)="theme.randomAccent()"
+      [attr.aria-label]="t('app.accent')"
+      [attr.title]="t('app.accent') + ' (' + t(accentName()) + ')'"
+    >
+      <app-icon name="palette" />
+      <span class="accent-dot"></span>
+    </button>
     <!-- Mode clair / sombre : le bouton propose l'autre mode. -->
     <button
       type="button"
-      class="theme-toggle"
+      class="theme-toggle btn-icon btn-outline"
       (click)="theme.toggle()"
       [attr.aria-pressed]="theme.theme() === 'dark'"
       [attr.aria-label]="t('app.darkMode')"
       [attr.title]="theme.theme() === 'dark' ? t('app.toLight') : t('app.toDark')"
     >
-      {{ theme.theme() === 'dark' ? '☀️' : '🌙' }}
+      <app-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
     </button>
+
+    <!-- Compte : toujours facultatif. Déconnecté, un simple lien discret. -->
+    @if (auth.user(); as user) {
+      <details class="menu account-menu" #accountMenu>
+        <summary [attr.aria-label]="t('account.menu', { name: user.displayName })">
+          <span [class]="'account-avatar ' + avatarClass(user.avatarColor)" aria-hidden="true">{{ initialOf(user.displayName) }}</span>
+          <span class="account-name">{{ user.displayName }}</span>
+          <app-icon name="chevron" [size]="16" />
+        </summary>
+        <div class="menu-panel">
+          <a routerLink="/library" (click)="accountMenu.open = false">
+            <app-icon name="folder" /> {{ t('account.library') }}
+          </a>
+          <a routerLink="/profile" (click)="accountMenu.open = false">
+            <app-icon name="user" /> {{ t('account.profile') }}
+          </a>
+          <button type="button" class="btn-ghost" (click)="accountMenu.open = false; signOut()">
+            <app-icon name="logOut" /> {{ t('account.signOut') }}
+          </button>
+        </div>
+      </details>
+    } @else if (auth.checked()) {
+      <!-- Affiché une fois la session vérifiée : pas de clignotement au chargement. -->
+      <a class="sign-in" routerLink="/account" [queryParams]="returnTo()"><app-icon name="user" [size]="16" /> <span class="label">{{ t('account.signIn') }}</span></a>
+    }
   </nav>
 </header>
 

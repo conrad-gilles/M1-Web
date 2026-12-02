@@ -47,9 +47,9 @@ test("deux personnes lisent chacune leur copie locale, synchronisées, sans rien
   await declareLocal(page, CLIP, "Clip local");
 
   // Sam voit le média local dans la bibliothèque, sans en avoir le fichier.
-  const samCard = sam.locator(".media-card", { hasText: "Clip local" });
-  await expect(samCard.locator(".badge.local")).toBeVisible();
-  await samCard.locator(".media-actions button", { hasText: "▶" }).click();
+  const samCard = sam.locator(".tree-card .file-row", { hasText: "Clip local" });
+  await expect(samCard.locator(".tag.local")).toBeVisible();
+  await samCard.locator(".row.file").click();
 
   // Alex a déclaré le fichier : son lecteur le lit tout de suite. Sam doit choisir sa copie.
   await readyVideo(page);
@@ -82,8 +82,9 @@ test("l'upload reste disponible à côté des fichiers locaux, chacun dans son o
 
   await expect(page.getByRole("heading", { name: "Ajouter un média" })).toBeVisible();
   await openTab(page, "Fichier local");
-  await expect(page.getByRole("heading", { name: "Synchroniser un fichier local" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ajouter un média" })).toBeHidden();
+  await expect(page.locator("#panel-local .dropzone")).toBeVisible();
+  await expect(page.locator("#panel-upload")).toBeHidden();
   await openTab(page, "Envoyer");
-  await expect(page.getByRole("heading", { name: "Ajouter un média" })).toBeVisible();
+  await expect(page.locator("#panel-upload .dropzone")).toBeVisible();
+  await expect(page.locator("#panel-local")).toBeHidden();
 });

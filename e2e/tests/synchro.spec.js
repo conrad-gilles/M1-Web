@@ -25,9 +25,9 @@ async function roomWithMedia(page, browser) {
   const sam = await newPerson(browser);
   await joinRoom(sam, code, "Sam");
   await uploadSong(page);
-  await expect(sam.locator(".media-card")).toHaveCount(1); // liste mise à jour sans recharger
+  await expect(sam.locator(".tree-card .file-row")).toHaveCount(1); // liste mise à jour sans recharger
 
-  await sam.locator(".media-actions button", { hasText: "▶" }).click();
+  await sam.locator(".tree-card .row.file").click();
   await Promise.all([waitForPlayer(page), waitForPlayer(sam)]);
   await waitForPlaying(page, sam);
   return { code, alex: page, sam };
@@ -117,8 +117,8 @@ test("supprimer le média en cours vide le lecteur chez tout le monde", async ({
   const { alex, sam } = await roomWithMedia(page, browser);
   alex.on("dialog", (dialog) => dialog.accept());
 
-  await alex.locator(".media-card").getByRole("button", { name: /Supprimer/ }).click();
+  await alex.locator(".tree-card .file-row").getByRole("button", { name: /Supprimer/ }).click();
 
   await expect(sam.locator("audio")).toHaveCount(0);
-  await expect(sam.locator(".media-card")).toHaveCount(0);
+  await expect(sam.locator(".tree-card .file-row")).toHaveCount(0);
 });

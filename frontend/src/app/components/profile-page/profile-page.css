@@ -1,0 +1,94 @@
+:host { display: block; }
+
+.profile {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) var(--space-8);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  min-height: var(--tap);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.title-row { display: flex; align-items: center; gap: var(--space-4); }
+.titles { min-width: 0; }
+h1 { margin: 0; font-size: 2rem; line-height: 1.15; }
+.lead { margin: var(--space-2) 0 0; color: var(--text-muted); }
+
+/* Pastille du compte : la palette des participants (voir .avatar dans styles.css). */
+.avatar.big { width: 64px; height: 64px; font-size: 1.75rem; }
+
+.section { display: grid; gap: var(--space-3); padding: var(--space-6); }
+.section h2 { margin: 0; font-size: 1.25rem; }
+
+form { display: grid; }
+form > button { justify-self: start; margin-top: var(--space-2); }
+
+.preview { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+
+/* Aide et erreur d'un champ, juste sous lui. */
+.field-help { margin: var(--space-1) 0 var(--space-3); }
+.field-error { margin: var(--space-1) 0 var(--space-3); font-size: var(--fs-small); color: var(--error-fg); }
+form > input { margin-bottom: var(--space-3); }
+form > input + .field-help, form > input + .field-error { margin-top: calc(-1 * var(--space-2)); }
+
+/* Couleur de l'avatar : des pastilles rondes, la choisie est cochée. */
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.colors legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.swatch {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin: 0;
+  cursor: pointer;
+}
+
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.swatch app-icon { visibility: hidden; }
+.swatch:has(input:checked) app-icon { visibility: visible; }
+.swatch:has(input:checked) { outline: 3px solid var(--border-strong); outline-offset: 2px; }
+.swatch:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+.inline input { width: auto; accent-color: var(--danger); }
+
+.danger-zone { border-color: var(--danger-border); }
+.danger-zone .message { margin: 0; }
+
+@media (max-width: 600px) {
+  .profile { padding: var(--space-4) var(--space-3) var(--space-7); }
+  .section { padding: var(--space-5); }
+  h1 { font-size: 1.5rem; }
+}
