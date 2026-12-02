@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/dist
+**/.angular
+**/coverage
+backend/data
+backend/.env
+e2e/test-results
+e2e/test-results-containers
+e2e/playwright-report
+design-handoff.zip
+Documentation/design-handoff

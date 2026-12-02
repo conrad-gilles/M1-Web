@@ -5,7 +5,7 @@
     "scripts": {
         "start": "node --env-file=.env src/server.js",
         "start:local": "node src/server.js",
-        "test": "node --test",
+        "test": "node --test \"test/**/*.test.js\"",
         "check:storage": "node --env-file-if-exists=.env scripts/check-storage.js",
         "setup:cors": "node --env-file-if-exists=.env scripts/setup-bucket-cors.js",
         "start:memory": "node --env-file-if-exists=.env scripts/start-memory.js"

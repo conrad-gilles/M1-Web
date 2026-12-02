@@ -168,7 +168,13 @@ export class MediaTreeComponent {
       const code = error instanceof P2pError ? error.code : 'failed';
       console.warn('[MediaTree] Téléchargement direct impossible', code);
       const key =
-        code === 'offline' ? 'player.p2pOffline' : code === 'not-shared' ? 'library.p2pDownloadNotShared' : 'player.p2pFailed';
+        code === 'offline'
+          ? 'player.p2pOffline'
+          : code === 'not-shared'
+            ? 'library.p2pDownloadNotShared'
+            : code === 'insecure'
+              ? 'player.p2pInsecure'
+              : 'player.p2pFailed';
       this.notify(this.t(key, { name }));
     } finally {
       this.p2pDownloading.set(null);

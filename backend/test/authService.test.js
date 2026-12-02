@@ -155,3 +155,40 @@ test("chaque message d'erreur des comptes et de la bibliothèque a sa traduction
     assert.ok(english.includes(`'${text}'`) || english.includes(`"${text}"`), `traduction manquante : ${text}`);
   }
 });
+
+test("rafale de connexions : les calculs bcrypt se mettent en file, le serveur reste réactif et chaque résultat est juste", async () => {
+  const rounds = 12;
+  const hash = await hashPassword("un-bon-mot-de-passe", rounds);
+
+  // Une minuterie qui bat toutes les 10 ms : son plus grand retard mesure la durée pendant laquelle
+  // la boucle d'événements n'a pas pu servir une autre requête (ex. /api/health).
+  let worst = 0;
+  let last = Date.now();
+  const ticker = setInterval(() => {
+    worst = Math.max(worst, Date.now() - last);
+    last = Date.now();
+  }, 10);
+
+  const attempts = [];
+  for (let i = 0; i < 8; i += 1) attempts.push(checkPassword(i % 2 === 0 ? "un-bon-mot-de-passe" : "un-mauvais-mot", hash));
+  const results = await Promise.all(attempts);
+  clearInterval(ticker);
+
+  assert.deepEqual(results, [true, false, true, false, true, false, true, false]);
+  // Sans la file, 8 calculs simultanés bloquaient la boucle plus d'une seconde.
+  assert.ok(worst < 600, `la boucle d'événements a été bloquée ${worst} ms`);
+});
+
+test("la file des calculs bcrypt ne perd aucune demande, même si l'une d'elles échoue", async () => {
+  const hash = await hashPassword("abcdefgh", 4);
+  const jobs = [
+    checkPassword("abcdefgh", hash),
+    checkPassword(undefined, hash).catch(() => "échec"),
+    checkPassword("abcdefgi", hash),
+    checkPassword("abcdefgh", hash),
+    hashPassword("autre-mot-de-passe", 4).then((h) => checkPassword("autre-mot-de-passe", h)),
+  ];
+  assert.deepEqual(await Promise.all(jobs), [true, "échec", false, true, true]);
+  // La file est de nouveau vide : un calcul suivant part tout de suite.
+  assert.equal(await checkPassword("abcdefgh", hash), true);
+});

@@ -56,6 +56,27 @@ jobs:
         uses: actions/upload-artifact@v7
         with: { name: playwright-traces, path: e2e/test-results, retention-days: 7 }
 
+  # Tests en conteneurs (docker/compose.test.yml) : vraie base MongoDB, application
+  # construite comme en production, fichiers de test de tous formats fabriqués avec
+  # FFmpeg dans un conteneur, tests d'API puis de navigateur (Chromium, Firefox, WebKit).
+  # Long (plus de 20 min) : il ne bloque pas le déploiement (`deploy` ne l'attend pas).
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Tests en conteneurs
+        env:
+          TESTFILES_DIR: ${{ runner.temp }}/TestFiles
+          CI: "true"
+        run: node docker/run-tests.mjs
+      - name: Rapport et traces des tests en conteneurs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: containers-report, path: e2e/test-results-containers, retention-days: 7 }
+
   # Déploiement sur Render, seulement après un push sur sharing-platform et
   # seulement si les trois jobs de tests ont réussi. L'URL du Deploy Hook est
   # secrète : elle est lue dans le secret GitHub RENDER_DEPLOY_HOOK.

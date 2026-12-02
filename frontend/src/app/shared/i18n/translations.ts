@@ -348,6 +348,7 @@ export const FR = {
   'upload.folderProgress': 'Fichier {done} / {total} : {name}',
   'upload.folderDone': 'Dossier « {folder} » : {count} fichier(s) ajouté(s) au salon.',
   'upload.folderStopped': 'Envoi du dossier arrêté après {done} fichier(s) : {reason}',
+  'upload.folderNothingSendable': 'Aucun fichier de ce dossier ne peut être envoyé (format non accepté) : {files}',
   'upload.folderSkipped': 'Ignorés (format non accepté) : {files}',
 
   // --- Discussion ------------------------------------------------------------------
@@ -387,6 +388,8 @@ export const FR = {
   'player.p2pOffline': '{name} n’est pas connecté : le fichier qu’il partage n’est pas disponible.',
   'player.p2pFailed':
     'Connexion directe impossible avec {name} (réseau trop strict ?). Il peut envoyer le fichier, ou chacun peut utiliser sa propre copie.',
+  'player.p2pInsecure':
+    'Le partage direct demande une connexion sécurisée (HTTPS ou localhost) : cette page est ouverte en HTTP simple, le navigateur le bloque. Ouvrez le site en HTTPS.',
   'player.p2pNotShared': '{name} ne partage plus ce fichier (page rechargée ?) : il doit le choisir de nouveau.',
   'player.p2pInterrupted': 'Le transfert depuis {name} s’est interrompu.',
   'player.p2pReshare':
@@ -431,7 +434,7 @@ export const FR = {
   'account.benefit3': 'Ajoutez-les à n’importe quel salon en un clic.',
   'account.noAccountNeeded': 'Sans compte, tout fonctionne comme avant : créer, rejoindre, envoyer et regarder.',
   'account.back': 'Retour au salon {code}',
-  'account.menu': 'Mon compte : {name}',
+  'account.menuPrefix': 'Mon compte :',
   'account.library': 'Ma médiathèque',
   'account.profile': 'Mon profil',
   'account.signOut': 'Se déconnecter',
@@ -796,6 +799,7 @@ export const EN: Record<TranslationKey, string> = {
   'upload.folderProgress': 'File {done} / {total}: {name}',
   'upload.folderDone': 'Folder “{folder}”: {count} file(s) added to the room.',
   'upload.folderStopped': 'Folder upload stopped after {done} file(s): {reason}',
+  'upload.folderNothingSendable': 'No file in this folder can be uploaded (format not accepted): {files}',
   'upload.folderSkipped': 'Skipped (format not accepted): {files}',
 
   'chat.title': 'Chat',
@@ -833,6 +837,8 @@ export const EN: Record<TranslationKey, string> = {
   'player.p2pOffline': '{name} is not connected: the file they share is not available.',
   'player.p2pFailed':
     'Direct connection to {name} is impossible (network too strict?). They can upload the file, or everyone can use their own copy.',
+  'player.p2pInsecure':
+    'Direct sharing needs a secure connection (HTTPS or localhost): this page is open over plain HTTP, and the browser blocks it. Open the site over HTTPS.',
   'player.p2pNotShared': '{name} no longer shares this file (page reloaded?): they need to pick it again.',
   'player.p2pInterrupted': 'The transfer from {name} was interrupted.',
   'player.p2pReshare':
@@ -876,7 +882,7 @@ export const EN: Record<TranslationKey, string> = {
   'account.benefit3': 'Add them to any room in one click.',
   'account.noAccountNeeded': 'Without an account everything works as before: create, join, upload and watch.',
   'account.back': 'Back to room {code}',
-  'account.menu': 'My account: {name}',
+  'account.menuPrefix': 'My account:',
   'account.library': 'My library',
   'account.profile': 'My profile',
   'account.signOut': 'Sign out',

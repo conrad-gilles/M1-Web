@@ -312,6 +312,17 @@ export class MediaLibraryComponent {
     }
     const files = chosen.files.filter((entry) => this.validateFile(entry.file) === null).map((entry) => entry.file);
     const skipped = chosen.files.filter((entry) => this.validateFile(entry.file) !== null).map((entry) => entry.path);
+    if (files.length === 0) {
+      // Rien à envoyer : le dire (au lieu d'afficher « 0 fichier(s) »), et laisser rechoisir le même dossier.
+      this.folderPlan.set(null);
+      this.folderError.set(
+        skipped.length > 0
+          ? this.t('upload.folderNothingSendable', { files: skipped.join(', ') })
+          : this.t('local.folderEmpty'),
+      );
+      (event.target as HTMLInputElement).value = '';
+      return;
+    }
     this.folderPlan.set({
       folder: chosen.folder,
       files,

@@ -9,6 +9,7 @@ import { Media } from "../models/Media.js";
 import { attachmentHeader } from "../storage/s3Storage.js";
 
 const UNKNOWN_MEDIA = "Média inconnu";
+const RANGE_NOT_SATISFIABLE = "Plage demandée hors du fichier";
 /** GET /media/all : au plus autant de médias (l'arborescence n'est pas paginée). */
 const MAX_ALL_MEDIA = 2000;
 
@@ -412,6 +413,12 @@ export function mediaRoutes({ storage }) {
       if (error.code === "ENOENT") {
         console.warn(`[media] Fichier absent du stockage : ${req.params.id}`);
         return res.status(404).json({ message: UNKNOWN_MEDIA });
+      }
+      // Plage demandée hors du fichier : 416 avec `Content-Range: bytes */taille`
+      // (jusqu'ici une erreur 500, alors que c'est la demande du client qui est fausse).
+      if (error.status === 416) {
+        console.warn(`[media] Plage non satisfaisante pour ${req.params.id} : ${req.headers.range}`);
+        return res.status(416).set(error.headers ?? {}).json({ message: RANGE_NOT_SATISFIABLE });
       }
       console.error(`[media] Erreur d'envoi du média ${req.params.id}`, error);
       next(error);

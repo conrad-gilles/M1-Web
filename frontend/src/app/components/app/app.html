@@ -49,7 +49,9 @@
     <!-- Compte : toujours facultatif. Déconnecté, un simple lien discret. -->
     @if (auth.user(); as user) {
       <details class="menu account-menu" #accountMenu>
-        <summary [attr.aria-label]="t('account.menu', { name: user.displayName })">
+        <!-- Pas d'aria-label : le nom accessible (« Mon compte : Alex ») doit contenir le texte visible (WCAG 2.5.3). -->
+        <summary>
+          <span class="visually-hidden">{{ t('account.menuPrefix') }} </span>
           <span [class]="'account-avatar ' + avatarClass(user.avatarColor)" aria-hidden="true">{{ initialOf(user.displayName) }}</span>
           <span class="account-name">{{ user.displayName }}</span>
           <app-icon name="chevron" [size]="16" />

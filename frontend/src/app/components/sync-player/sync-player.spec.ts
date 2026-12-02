@@ -1336,6 +1336,30 @@ describe('SyncPlayerComponent', () => {
       expect(fake.paused).toBe(true); // le lecteur attend l'état diffusé par le serveur
     });
 
+    it('média fini : le bouton Lecture repart du début (déplacement à 0, puis lecture)', () => {
+      loadMedia(playback({ paused: true, position: 200 }), { currentTime: 200 });
+
+      mediaRequest('.controls .main', 'mediaplayrequest');
+
+      expect(commands()).toEqual([{ type: 'seek', position: 0 }, { type: 'play' }]);
+    });
+
+    it('média fini : la touche espace repart aussi du début', () => {
+      loadMedia(playback({ paused: true, position: 200 }), { currentTime: 200 });
+
+      component.togglePlay();
+
+      expect(commands()).toEqual([{ type: 'seek', position: 0 }, { type: 'play' }]);
+    });
+
+    it('en pause au milieu du média : Lecture reprend là, sans déplacement', () => {
+      loadMedia(playback({ paused: true, position: 120 }), { currentTime: 120 });
+
+      mediaRequest('.controls .main', 'mediaplayrequest');
+
+      expect(commands()).toEqual([{ type: 'play' }]);
+    });
+
     it('le bouton Pause envoie une commande pendant la lecture', () => {
       loadMedia(playback({ paused: false }));
 
@@ -1791,6 +1815,24 @@ describe('SyncPlayerComponent', () => {
       receive(playback({ paused: false, updatedAt: NOW + 1250 }), []);
       advance(3000);
       expect(bufferEvents()).toEqual(['buffer:end', 'buffer:end']);
+    });
+
+    it('lecteur en erreur (fichier illisible) : le salon n’attend plus ce participant', () => {
+      loadMedia(playback({ paused: true }), { readyState: 0 }, media('m1', 'video'));
+      receive(playback({ paused: true }), [ME, SAM]);
+      advance(250);
+      expect(bufferEvents()).not.toContain('buffer:end'); // rien chargé : pas « prêt »
+
+      element.dispatchEvent(new Event('error'));
+      advance(1000);
+
+      expect(bufferEvents()).toContain('buffer:end'); // ... mais on ne fait pas attendre les autres
+      const count = bufferEvents().length;
+      advance(200); // la surveillance passe toutes les 250 ms : le prochain envoi est dans 1 s
+      expect(bufferEvents()).toHaveLength(count); // pas de rafale : au plus une fois par seconde
+      receive(playback({ paused: false, updatedAt: NOW + 1250 }), []);
+      advance(3000);
+      expect(bufferEvents()).toHaveLength(count); // le salon ne nous attend plus : plus rien
     });
 
     it('tant que le lecteur charge encore, rien n’est envoyé ; seul Sam attendu : rien non plus', () => {

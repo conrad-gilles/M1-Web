@@ -82,6 +82,7 @@ const VOLUME_STEP = 0.05;
 const P2P_ERRORS: Record<P2pError['code'], TranslationKey> = {
   offline: 'player.p2pOffline',
   failed: 'player.p2pFailed',
+  insecure: 'player.p2pInsecure',
   'bad-range': 'player.p2pFailed',
   'not-shared': 'player.p2pNotShared',
   closed: 'player.p2pInterrupted',
@@ -597,7 +598,20 @@ export class SyncPlayerComponent implements OnDestroy {
   // --- Commandes : les boutons parlent au serveur, pas au lecteur -----------
 
   togglePlay(): void {
-    this.command(this.paused() ? { type: 'play' } : { type: 'pause' });
+    if (this.paused()) this.requestPlay();
+    else this.command({ type: 'pause' });
+  }
+
+  /**
+   * Lecture pour tout le salon. Si le média est fini, on repart du début : sinon
+   * le salon « lirait » à la fin du fichier, le lecteur resterait arrêté et le
+   * bouton Lecture semblerait ne rien faire.
+   */
+  private requestPlay(): void {
+    const state = this.state();
+    const duration = this.duration();
+    if (state && duration > 0 && expectedPosition(state, this.sync.serverNow()) >= duration - 0.05) this.seekTo(0);
+    this.command({ type: 'play' });
   }
 
   skip(seconds: number): void {
@@ -612,7 +626,7 @@ export class SyncPlayerComponent implements OnDestroy {
   // local (volume, plein écran).
 
   onPlayRequest(): void {
-    if (this.online() && this.paused()) this.command({ type: 'play' });
+    if (this.online() && this.paused()) this.requestPlay();
   }
 
   onPauseRequest(): void {
@@ -1166,6 +1180,7 @@ export class SyncPlayerComponent implements OnDestroy {
 
   /** Boucle de surveillance : position affichée, buffering, dérive. */
   private tick(): void {
+    if (this.error()) return this.releaseRoom();
     const current = this.ready();
     if (!current) return;
     const { element, state } = current;
@@ -1287,6 +1302,23 @@ export class SyncPlayerComponent implements OnDestroy {
     this.readySentAt = Date.now();
     console.debug('[SyncPlayer] Média chargé : prêt pour le salon');
     this.sync.bufferEnd();
+  }
+
+  /**
+   * Notre lecteur est en erreur (fichier illisible, lien expiré…) : il ne chargera
+   * jamais, alors on ne fait pas attendre le salon (jusqu'à 45 s) ni rester en pause
+   * à cause de nous. Les autres continuent ; le message d'erreur reste affiché ici.
+   */
+  private releaseRoom(): void {
+    const me = this.session()?.participant.id;
+    const holdingRoom = this.bufferingReported || (!!me && this.waitingFor().some((participant) => participant.id === me));
+    if (holdingRoom && Date.now() - this.readySentAt >= READY_RESEND_MS) {
+      this.readySentAt = Date.now();
+      console.debug('[SyncPlayer] Lecteur en erreur : le salon n’attend plus ce participant');
+      this.sync.bufferEnd();
+    }
+    if (this.bufferingReported) this.resetBuffering();
+    this.buffering.set(false);
   }
 
   private resetBuffering(): void {

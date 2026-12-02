@@ -313,8 +313,8 @@ Chromium et entre deux Firefox.
 | Type | Formats | Limite |
 |---|---|---|
 | Audio | MP3, WAV, OGG, M4A | Aucune ; avertissement à partir de 1 Go |
-| Vidéo | MP4, WebM, OGV | Aucune ; avertissement à partir de 1 Go |
-| Vidéo convertie | MOV, AVI, MKV | Aucune ; avertissement au-delà de 200 Mo (conversion sur l'appareil) et à partir de 1 Go |
+| Vidéo | MP4, WebM | Aucune ; avertissement à partir de 1 Go |
+| Vidéo convertie | MOV, AVI, MKV, OGV (Theora) | Aucune ; avertissement au-delà de 200 Mo (conversion sur l'appareil) et à partir de 1 Go |
 
 Il n'y a pas de limite de taille par fichier : la limite est le stockage
 gratuit. Quand il est plein, l'envoi échoue avec un message clair (erreur
@@ -346,6 +346,87 @@ durée différente). Le son des navigateurs de test est coupé.
 
 La CI GitHub Actions ([ci.yml](.github/workflows/ci.yml)) lance les trois
 suites et le build Angular à chaque push.
+
+### Tests en conteneurs (Docker)
+
+Une suite complète tourne **dans des conteneurs**, avec une vraie base
+MongoDB (celle des tests ci-dessus est simulée), l'application construite comme
+en production, et de **vrais fichiers de tous formats**. Docker (Docker
+Desktop sur Windows) suffit : rien d'autre à installer, pas même FFmpeg.
+
+```bash
+node docker/run-tests.mjs            # tout : fichiers, API, redémarrage, navigateurs
+node docker/run-tests.mjs api        # seulement l'API (HTTP et WebSocket)
+node docker/run-tests.mjs e2e        # seulement les navigateurs
+node docker/run-tests.mjs files      # seulement fabriquer les fichiers de test
+node docker/run-tests.mjs e2e -- -g "MKV"   # arguments passés à Playwright
+node docker/run-tests.mjs --keep     # laisse l'application sur http://localhost:3300
+```
+
+Options : `--no-build` (réutilise les images), `--regen` (refabrique les
+fichiers de test). Le rapport HTML des navigateurs est dans
+`e2e/test-results-containers/report/`. **Rien ne touche à Backblaze B2 ni à
+MongoDB Atlas** : pas de variables `S3_*`, les fichiers vont sur le disque du
+conteneur et la base disparaît à l'arrêt.
+
+**Fichiers de test.** Ils sont dans `../TestFiles` (à côté du dépôt), ou dans le
+dossier de la variable `TESTFILES_DIR`. Le script y **fabrique** une soixantaine
+de fichiers avec FFmpeg (dans un conteneur) à partir de la liste unique
+[docker/media/manifest.mjs](docker/media/manifest.mjs), qui dit aussi ce que
+l'application doit en faire :
+
+| Famille | Exemples | Attendu |
+|---|---|---|
+| Audio accepté | MP3 (128 et 320 kbit/s), WAV (stéréo, mono 8 kHz), OGG Vorbis et Opus, M4A | envoyé, lu |
+| Vidéo acceptée | MP4 H.264 (avec et sans son, 720p, portrait), WebM VP8 et VP9 | envoyé, lu |
+| À convertir | MKV (H.264, VP9, deux pistes audio, sous-titres), MOV, AVI (MPEG-4, H.264), OGV (Theora) | converti en MP4 dans le navigateur |
+| Refusés | FLAC, AAC, WMA, FLV, WMV, TS, MPG ; TXT, PDF, PNG, JPG, TAR, EXE, HTML, sans extension | refusé avec un message |
+| Faux médias | MP3 vide, faux MP3 (du texte), MP4 corrompu ou tronqué, MP4 en H.265 | accepté par le serveur, illisible : le salon ne se bloque pas |
+| Noms difficiles | accents, emoji, japonais, espaces, guillemets, `#`, `%`, 120 caractères | nom d'origine conservé |
+| Gros | vidéo 720p de 35 Mo, son WAV de 8 minutes | déplacement par requêtes partielles |
+| Dossiers | `dossier-serie/` (deux saisons, un MP3, deux fichiers à ignorer) | rangé en arborescence |
+| Images de discussion | PNG, JPEG, WebP, GIF animé ; faux PNG ; image de 5,7 Mo | acceptées, refusées |
+
+Les fichiers que vous avez téléchargés à la main dans ce dossier (un MP4 et un
+MKV) ne sont jamais modifiés : ils sont envoyés tels quels par les tests
+« fichiers réels ».
+
+**Ce que la suite vérifie.**
+
+- *API* (`backend/test-containers/`, Node, vraie base, vrai WebSocket) :
+  chaque fichier envoyé puis relu **octet pour octet** (somme SHA-256), requêtes
+  `Range`, téléchargement sous le nom d'origine ; salons, entrée, sortie, hôte ;
+  synchronisation entre plusieurs participants, buffering, discussion,
+  images ; comptes, session, mot de passe, suppression ; bibliothèque (envoi de
+  fichiers réels, quota, renommage, suppression en cascade) ; **sécurité**
+  (jetons falsifiés ou expirés, isolation entre salons et entre comptes,
+  injections, fuites d'information, CORS) ; **limites de production** (salons,
+  codes erronés, inscriptions, connexions, quota de 30 Mo) sur une seconde
+  application ; **charge** (salon de 10 participants, 30 envois simultanés,
+  20 lectures partielles) ; **persistance** après redémarrage de l'application.
+- *Navigateurs* (`e2e/containers/`, Playwright) : tous les tests de `e2e/tests/`
+  contre cette application, puis chaque format par l'interface (envoi, lecture
+  chez deux participants, synchronisation), conversion MKV/MOV/AVI/OGV, fichiers
+  locaux et partage P2P avec plusieurs formats, dossiers, images de discussion,
+  parcours complets (soirée à trois, utilisateur avec compte, coupure réseau,
+  rechargement, arrivant tardif, téléphone), **accessibilité** (axe-core,
+  WCAG 2.1 AA, clair et sombre, clavier), **adaptation aux écrans** (320 px à
+  2560 px, zoom, rotation) et, sur Firefox et WebKit, des tests de fumée ; fonctions plus rares (salon complet,
+  anti-spam de la discussion, raccourcis J / L / M, fin d'un média, recherche et pagination de la
+  médiathèque) et messages des **limites de production** affichés dans la page. Limite connue : un OGV
+  (Theora) n'a pas d'image dans Chromium ; il est donc converti en MP4 à l'envoi, mais pas en « fichier
+  local » ni en P2P, où chacun lit le fichier tel quel.
+
+**Parcours en captures d'écran.** `e2e/containers/walkthrough.spec.js` fait à la main cinq
+parcours (un salon à deux, un compte et sa médiathèque, les erreurs, un téléphone, un exemple
+de chaque famille de fichiers) et prend une capture numérotée à chaque étape, plus des captures
+à intervalle régulier pendant la lecture et les conversions. Elles sont dans
+`e2e/test-results-containers/walkthrough/<parcours>/NN-étape.png` (non versionné) : on les
+parcourt dans l'ordre pour voir ce que voit l'utilisateur. `node docker/run-tests.mjs e2e -- containers/walkthrough.spec.js`
+les refait seules.
+
+La CI lance la même commande (job `containers`, qui ne bloque pas le
+déploiement). Le hook `pre-push` ne la lance pas : elle est trop longue.
 
 ### Bloquer un push qui casse les tests
 

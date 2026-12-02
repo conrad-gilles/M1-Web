@@ -178,7 +178,9 @@ describe('AppComponent', () => {
       answerSession(REESE);
 
       expect(root().querySelector('nav a.sign-in')).toBeNull();
-      expect(menu()!.querySelector('summary')?.getAttribute('aria-label')).toBe('Mon compte : éloïse');
+      // Le nom accessible vient du contenu (préfixe masqué + nom visible) : il contient le texte visible.
+      expect(menu()!.querySelector('summary')?.getAttribute('aria-label')).toBeNull();
+      expect(menu()!.querySelector('summary')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Mon compte : Ééloïse');
       const avatar = menu()!.querySelector('.account-avatar')!;
       expect(avatar.textContent?.trim()).toBe('É');
       expect(avatar.classList).toContain('c2'); // violet
@@ -224,7 +226,7 @@ describe('AppComponent', () => {
 
       TestBed.inject(AuthService).user.set(REESE);
       fixture.detectChanges();
-      expect(menu()!.querySelector('summary')?.getAttribute('aria-label')).toBe('My account: éloïse');
+      expect(menu()!.querySelector('summary')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('My account: Ééloïse');
       expect(signOutButtonEn()).toBeDefined();
     });
     const signOutButtonEn = () =>

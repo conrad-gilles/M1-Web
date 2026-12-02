@@ -1,0 +1,6 @@
+# Tests de bout en bout : l'image officielle Playwright (Chromium, Firefox et WebKit
+# déjà installés, version identique à @playwright/test).
+FROM mcr.microsoft.com/playwright:v1.65.1-noble
+WORKDIR /repo/e2e
+COPY e2e/package.json e2e/package-lock.json ./
+RUN npm ci

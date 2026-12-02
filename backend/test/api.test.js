@@ -315,6 +315,12 @@ test("URL de lecture : streaming partiel (206) sans en-tête Authorization", asy
   assert.equal(partial.status, 206);
   assert.equal(partial.headers.get("content-range"), "bytes 2-5/10");
   assert.equal(await partial.text(), "2345");
+
+  // Plage hors du fichier : 416 (et non une erreur 500), avec la taille réelle.
+  const beyond = await fetch(t.base + url, { headers: { range: "bytes=50-60" } });
+  assert.equal(beyond.status, 416);
+  assert.equal(beyond.headers.get("content-range"), "bytes */10");
+  assert.equal((await beyond.json()).message, "Plage demandée hors du fichier");
 });
 
 test("URL de lecture : jeton absent, expiré, falsifié ou émis pour un autre média (401)", async () => {

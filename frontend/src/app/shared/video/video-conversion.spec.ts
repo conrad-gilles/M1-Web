@@ -12,8 +12,10 @@ const AVI_MPEG4_LOG = `Input #0, avi, from 'input.avi':
   Stream #0:1: Audio: pcm_s16le ([1][0][0][0] / 0x0001), 44100 Hz, 2 channels`;
 
 describe('video-conversion', () => {
-  it('ne convertit que les MOV, AVI et MKV, quelle que soit la casse', () => {
+  it('ne convertit que les MOV, AVI, MKV et OGV (Theora), quelle que soit la casse', () => {
     expect(needsConversion(new File([], 'film.MOV'))).toBe(true);
+    expect(needsConversion(new File([], 'clip.ogv'))).toBe(true);
+    expect(needsConversion(new File([], 'son.ogg'))).toBe(false);
     expect(needsConversion(new File([], 'film.avi'))).toBe(true);
     expect(needsConversion(new File([], 'film.mkv'))).toBe(true);
     expect(needsConversion(new File([], 'clip.mp4'))).toBe(false);
@@ -54,6 +56,18 @@ describe('video-conversion', () => {
     expect(args.join(' ')).toContain('-pix_fmt yuv420p');
     expect(args.join(' ')).toContain('-c:a aac');
     expect(args.at(-1)).toBe('output.mp4');
+  });
+
+  it('réencode une vidéo OGV : Theora et Vorbis ne sont lus ni par Chrome ni par Safari', () => {
+    const log = `Input #0, ogg, from 'input.ogv':
+  Stream #0:0: Video: theora, yuv420p, 160x120
+  Stream #0:1: Audio: vorbis, 44100 Hz, stereo, fltp`;
+    const streams = parseStreams(log);
+    expect(streams).toEqual({ video: 'theora', audio: 'vorbis' });
+
+    const args = conversionArgs(streams, 'input.ogv', 'output.mp4').join(' ');
+    expect(args).toContain('-c:v libx264');
+    expect(args).toContain('-c:a aac');
   });
 
   it('accepte une vidéo sans son', () => {

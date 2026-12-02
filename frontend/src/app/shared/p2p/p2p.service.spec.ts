@@ -162,3 +162,49 @@ describe('P2pService : requêtes du service worker', () => {
     expect(replies).toEqual([{ accept: true }, { error: 'unknown' }]);
   });
 });
+
+/**
+ * Le service worker n'existe que sur une origine sécurisée (HTTPS ou localhost) :
+ * sur http://192.168.x.x, la lecture et le téléchargement directs doivent le dire
+ * tout de suite, au lieu d'accuser le réseau après un délai.
+ */
+describe('P2pService : origine non sécurisée', () => {
+  const owner = { id: 'alex', name: 'Alex' };
+  const media = { id: 'm1', owner, addedBy: owner, title: 'Clip', originalName: 'clip.mp4' } as never;
+  const original = Object.getOwnPropertyDescriptor(window, 'isSecureContext');
+
+  function service(secure: boolean): P2pService {
+    Object.defineProperty(window, 'isSecureContext', { value: secure, configurable: true });
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: SyncService,
+          useValue: { signals$: new Subject(), participants: signal([owner]), sendSignal: vi.fn() },
+        },
+      ],
+    });
+    return TestBed.inject(P2pService);
+  }
+
+  afterEach(() => {
+    if (original) Object.defineProperty(window, 'isSecureContext', original);
+    else Reflect.deleteProperty(window, 'isSecureContext');
+  });
+
+  it('lecture : échoue aussitôt avec le code « insecure »', async () => {
+    const p2p = service(false);
+    await expect(p2p.prepare(media)).rejects.toMatchObject({ code: 'insecure' });
+    await expect(p2p.prepare(media)).rejects.toBeInstanceOf(P2pError);
+  });
+
+  it('téléchargement : même code', async () => {
+    await expect(service(false).download(media)).rejects.toMatchObject({ code: 'insecure' });
+  });
+
+  it('origine sécurisée sans service worker (navigateur ancien) : « insecure » aussi', async () => {
+    const p2p = service(true);
+    const had = 'serviceWorker' in navigator;
+    if (had) return; // jsdom : pas de service worker, c'est le cas testé ; sinon rien à vérifier ici
+    await expect(p2p.prepare(media)).rejects.toMatchObject({ code: 'insecure' });
+  });
+});

@@ -556,6 +556,30 @@ describe('MediaLibraryComponent', () => {
         await pending;
       });
 
+      it('dossier sans aucun média : le dit au lieu d’afficher « 0 fichier(s) », rien n’est envoyé', async () => {
+        create();
+        await chooseFolder([inFolder('Photos/a.png', 'image/png'), inFolder('Photos/b.txt', 'text/plain')]);
+        fixture.detectChanges();
+
+        const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+        expect(text).toContain('Ce dossier ne contient aucun fichier audio ou vidéo.');
+        expect(text).not.toContain('0 fichier(s)');
+        expect(component.folderPlan()).toBeNull();
+        http.expectNone((req) => req.method === 'POST');
+      });
+
+      it('dossier de médias que le serveur refuse : liste les fichiers, rien n’est envoyé', async () => {
+        create();
+        await chooseFolder([inFolder('Sons/a.flac', 'audio/flac'), inFolder('Sons/b.wma', 'audio/x-ms-wma')]);
+        fixture.detectChanges();
+
+        const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+        expect(text).toContain('Aucun fichier de ce dossier ne peut être envoyé');
+        expect(text).toContain('a.flac, b.wma');
+        expect(text).not.toContain('0 fichier(s)');
+        http.expectNone((req) => req.method === 'POST');
+      });
+
       it('envoie les fichiers un par un avec le nom du dossier', async () => {
         create();
         // Choisir le dossier suffit : pas de bouton « Envoyer le dossier ».

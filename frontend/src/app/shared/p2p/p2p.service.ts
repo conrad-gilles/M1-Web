@@ -5,6 +5,7 @@ import { SyncService } from '../services/sync.service';
 import { LocalFilesService } from '../services/local-files.service';
 import { LiveSharing, LiveSignal } from './p2p-live';
 import { FileChannel, FileClient, P2pError, STALL_MS, serveChannel } from './p2p-transfer';
+import { randomId } from '../ids/random-id';
 
 /** Serveur STUN public et gratuit : il aide deux navigateurs à se trouver. Pas de TURN (payant). */
 const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
@@ -80,7 +81,7 @@ export class P2pService {
   /** Qualité adaptée : diffusion de ce que joue le lecteur (voir p2p-live.ts). */
   private readonly live = new LiveSharing((to, data) => this.sync.sendSignal(to, data));
   /** Identifiant de cette page, pour que le service worker s'adresse à elle. */
-  readonly pageId = crypto.randomUUID();
+  readonly pageId = randomId();
   private worker?: Promise<void>;
 
   constructor() {
@@ -321,7 +322,9 @@ export class P2pService {
   /** Enregistre le service worker et attend qu'il contrôle la page. */
   private ensureWorker(): Promise<void> {
     this.worker ??= (async () => {
-      if (!('serviceWorker' in navigator)) throw new P2pError('failed');
+      // Service worker et lecture en direct n'existent que sur une origine sécurisée (HTTPS ou
+      // localhost) : sur http://192.168.x.x, le dire plutôt que d'accuser le réseau.
+      if (!window.isSecureContext || !('serviceWorker' in navigator)) throw new P2pError('insecure');
       await navigator.serviceWorker.register('/p2p-sw.js');
       const registration = await navigator.serviceWorker.ready;
       if (navigator.serviceWorker.controller) return;

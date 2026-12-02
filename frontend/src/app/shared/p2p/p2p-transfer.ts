@@ -57,7 +57,7 @@ type Reply =
 
 /** Erreur de transfert, avec un code que l'interface sait expliquer. */
 export class P2pError extends Error {
-  constructor(readonly code: 'not-shared' | 'bad-range' | 'closed' | 'failed' | 'offline') {
+  constructor(readonly code: 'not-shared' | 'bad-range' | 'closed' | 'failed' | 'offline' | 'insecure') {
     super(`Partage direct : ${code}`);
   }
 }

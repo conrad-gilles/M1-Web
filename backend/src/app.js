@@ -30,6 +30,8 @@ export function createApp({
   library = {},
 } = {}) {
   const app = express();
+  // Ne pas annoncer le framework (« X-Powered-By: Express ») à qui scrute le serveur.
+  app.disable("x-powered-by");
 
   app.use(httpLogger);
 
@@ -120,6 +122,14 @@ export function createApp({
     // Corps JSON illisible envoyé par le client.
     if (error?.type === "entity.parse.failed") {
       return res.status(400).json({ message: "Corps JSON invalide" });
+    }
+    // Corps JSON de plus de 1 Mo : c'est la demande du client qui est trop grosse.
+    if (error?.type === "entity.too.large") {
+      return res.status(413).json({ message: "Corps de requête trop volumineux" });
+    }
+    // Adresse mal encodée (« /api/rooms/%/join ») : Express ne sait pas la décoder.
+    if (error instanceof URIError) {
+      return res.status(400).json({ message: "Adresse invalide" });
     }
 
     // Erreur inattendue (base indisponible, bug...) : détail dans les logs

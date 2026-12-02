@@ -29,12 +29,38 @@ export function isValidPassword(value) {
   );
 }
 
+/**
+ * bcryptjs calcule dans le processus principal : il rend la main toutes les
+ * 100 ms environ, mais N calculs simultanés se partagent le processeur, et
+ * chaque tour de boucle d'événements attend les N tranches. Avec 12 connexions
+ * à la fois, une requête sans rapport (même /api/health) attendait plus de 2 s.
+ * On ne laisse donc tourner que quelques calculs à la fois ; les autres
+ * attendent leur tour dans une file (de simples promesses, sans coût).
+ */
+export const MAX_CONCURRENT_HASHES = 2;
+let running = 0;
+const waiting = [];
+
+async function inQueue(work) {
+  // Une place libre : on la prend. Sinon on attend qu'un calcul termine et nous la passe
+  // (la place reste occupée pendant le passage : personne ne peut s'y glisser entre-temps).
+  if (running < MAX_CONCURRENT_HASHES) running += 1;
+  else await new Promise((resolve) => waiting.push(resolve));
+  try {
+    return await work();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running -= 1;
+  }
+}
+
 export function hashPassword(password, rounds = BCRYPT_ROUNDS) {
-  return bcrypt.hash(password, rounds);
+  return inQueue(() => bcrypt.hash(password, rounds));
 }
 
 export function checkPassword(password, hash) {
-  return bcrypt.compare(password, hash);
+  return inQueue(() => bcrypt.compare(password, hash));
 }
 
 /**
@@ -46,9 +72,9 @@ export function checkPassword(password, hash) {
 const decoyHashes = new Map();
 export async function compareWithDecoy(password, rounds = BCRYPT_ROUNDS) {
   if (!decoyHashes.has(rounds)) {
-    decoyHashes.set(rounds, await bcrypt.hash("aucun-compte-n-a-ce-mot-de-passe", rounds));
+    decoyHashes.set(rounds, await hashPassword("aucun-compte-n-a-ce-mot-de-passe", rounds));
   }
-  await bcrypt.compare(password, decoyHashes.get(rounds));
+  await checkPassword(password, decoyHashes.get(rounds));
   return false;
 }
 

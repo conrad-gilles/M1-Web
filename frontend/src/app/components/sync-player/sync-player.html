@@ -4,7 +4,7 @@
     <div class="titles">
       <h2>{{ t('player.title') }}</h2>
       @if (media(); as current) {
-        <p class="now-playing"><span class="prefix">{{ t('player.nowPlaying') }}</span> <b>{{ current.title }}</b></p>
+        <p class="now-playing"><span class="prefix">{{ t('player.nowPlaying') }}</span>&ngsp;<b>{{ current.title }}</b></p>
       }
     </div>
     <span class="status" [class.offline]="!online()" role="status"><span class="dot" aria-hidden="true"></span>{{ syncLabel() }}</span>

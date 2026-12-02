@@ -1,0 +1,118 @@
+# Tests dans des conteneurs : une vraie base MongoDB, l'application construite
+# comme en production, puis les tests d'API et de navigateur qui l'attaquent par
+# le réseau. Lancer avec `node docker/run-tests.mjs` (voir README, « Tests en conteneurs »).
+#
+# Rien ici ne touche à Backblaze B2 ni à MongoDB Atlas : pas de variables S3_*,
+# et la base est dans un conteneur éphémère.
+name: sp-tests
+
+x-app: &app
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile.app
+  image: sp-app
+  depends_on:
+    mongo: { condition: service_healthy }
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 3s
+    timeout: 3s
+    retries: 30
+
+services:
+  mongo:
+    image: mongo:7
+    tmpfs: [/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  # L'application avec des limites très larges : les tests créent beaucoup de
+  # salons et de comptes depuis la même adresse.
+  app:
+    <<: *app
+    environment:
+      PORT: "3000"
+      MONGODB_URI: mongodb://mongo:27017/sharing-platform-test
+      JWT_SECRET: secret-des-tests-en-conteneurs
+      ROOM_CREATIONS_PER_HOUR: "100000"
+      FAILED_JOINS_PER_10_MIN: "100000"
+      REGISTRATIONS_PER_HOUR: "100000"
+      FAILED_LOGINS_PER_15_MIN: "100000"
+    ports: ["127.0.0.1:3300:3000"]
+    # Les navigateurs imposent HTTPS aux noms en « .app » (liste HSTS de Chromium) :
+    # le conteneur de navigateur joint l'application sous un autre nom.
+    #  - sharing.localhost : « *.localhost » est une origine SÉCURISÉE pour Chromium (service worker
+    #    du partage direct, crypto.randomUUID), comme http://localhost en développement ;
+    #  - sharing.test : une origine HTTP NON sécurisée (essai depuis un téléphone sur le réseau local).
+    networks:
+      default:
+        aliases: [sharing.localhost, sharing.test]
+
+  # La même application avec les limites de production (essais de connexion,
+  # création de salons…) et une petite bibliothèque (30 Mo) pour tester le quota.
+  app-strict:
+    <<: *app
+    environment:
+      PORT: "3000"
+      MONGODB_URI: mongodb://mongo:27017/sharing-platform-strict
+      JWT_SECRET: secret-des-tests-en-conteneurs
+      LIBRARY_QUOTA_MB: "30"
+    ports: ["127.0.0.1:3301:3000"]
+
+  api-tests:
+    profiles: [tests]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api-tests
+    image: sp-api-tests
+    depends_on:
+      app: { condition: service_healthy }
+      app-strict: { condition: service_healthy }
+    environment:
+      APP_URL: http://app:3000
+      MONGODB_URI: mongodb://mongo:27017/sharing-platform-test
+      STRICT_APP_URL: http://app-strict:3000
+      JWT_SECRET: secret-des-tests-en-conteneurs
+      TESTFILES_DIR: /testfiles
+      STRICT_QUOTA_MB: "30"
+      TEST_PHASE: ${TEST_PHASE:-main}
+    volumes:
+      - ../backend/test-containers:/repo/backend/test-containers:ro
+      - ../docker/media:/repo/docker/media:ro
+      - api-state:/state
+      - ${TESTFILES_DIR:?TESTFILES_DIR est défini par run-tests.mjs}:/testfiles:ro
+
+  e2e:
+    profiles: [tests]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.e2e
+    image: sp-e2e
+    depends_on:
+      app: { condition: service_healthy }
+      app-strict: { condition: service_healthy }
+    ipc: host
+    environment:
+      E2E_BASE_URL: http://sharing.localhost:3000
+      E2E_STRICT_URL: http://strict.localhost:3000
+      E2E_STRICT_API: http://app-strict:3000
+      E2E_API_URL: http://app:3000
+      E2E_INSECURE_URL: http://sharing.test:3000
+      TESTFILES_DIR: /testfiles
+      CI: ${CI:-}
+    volumes:
+      - ../e2e/tests:/repo/e2e/tests:ro
+      - ../e2e/containers:/repo/e2e/containers:ro
+      - ../e2e/fixtures:/repo/e2e/fixtures:ro
+      - ../e2e/playwright.containers.config.js:/repo/e2e/playwright.containers.config.js:ro
+      - ../frontend/fichiers-audio-de-test:/repo/frontend/fichiers-audio-de-test:ro
+      - ../docker/media:/repo/docker/media:ro
+      - ../e2e/test-results-containers:/results
+      - ${TESTFILES_DIR}:/testfiles:ro
+
+volumes:
+  # Passe l'état du test « avant redémarrage » au test « après redémarrage ».
+  api-state:

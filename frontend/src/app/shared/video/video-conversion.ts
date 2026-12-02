@@ -4,11 +4,12 @@
  */
 
 /**
- * Conteneurs que les navigateurs ne lisent pas de façon fiable : ils sont
+ * Conteneurs que les navigateurs ne lisent pas de façon fiable (l'OGV, lui,
+ * est en Theora, que Chrome, Edge et Safari ne décodent plus) : ils sont
  * convertis en MP4 dans le navigateur avant l'envoi. Le serveur, lui, ne
  * reçoit jamais que des formats lisibles (voir backend/src/config.js).
  */
-export const CONVERTIBLE_EXTENSIONS = new Set(['.mov', '.avi', '.mkv']);
+export const CONVERTIBLE_EXTENSIONS = new Set(['.mov', '.avi', '.mkv', '.ogv']);
 
 /**
  * Taille recommandée, pas une interdiction : au-delà, l'utilisateur est

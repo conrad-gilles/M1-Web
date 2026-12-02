@@ -210,6 +210,33 @@ test("corps JSON illisible : 400 « Corps JSON invalide »", async () => {
   assert.equal((await r.json()).message, "Corps JSON invalide");
 });
 
+test("le serveur n'annonce pas son framework (pas d'en-tête X-Powered-By)", async () => {
+  const r = await fetch(t.base + "/api/health");
+
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("x-powered-by"), null);
+});
+
+test("adresse mal encodée (« %») : 400 « Adresse invalide », et non une erreur 500", async () => {
+  for (const url of ["/api/rooms/%/join", "/api/media/%E0%A4%A/stream"]) {
+    const r = await fetch(t.base + url, { method: url.includes("join") ? "POST" : "GET" });
+
+    assert.equal(r.status, 400, url);
+    assert.equal((await r.json()).message, "Adresse invalide");
+  }
+});
+
+test("corps JSON de plus de 1 Mo : 413 « Corps de requête trop volumineux »", async () => {
+  const r = await fetch(t.base + "/api/rooms", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "x".repeat(1024 * 1024 + 10) }),
+  });
+
+  assert.equal(r.status, 413);
+  assert.equal((await r.json()).message, "Corps de requête trop volumineux");
+});
+
 test("TRUST_PROXY : la limite de tentatives s'applique à l'adresse du visiteur, pas au proxy", async () => {
   process.env.TRUST_PROXY = "1";
   const server = createApp({ storage: t.storage, frontendDir: "/aucun-build" }).listen(0);

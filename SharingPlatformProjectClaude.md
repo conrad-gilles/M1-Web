@@ -539,6 +539,7 @@ for demos of phases 3.1 to 3.3; if it becomes annoying, do phase 3.4 earlier.
 
 | Account pages after the redesign | **The redesign's screens, on the `comptes` server side** (December 2026, merge of `sharing-platform` into `sharing-platform-gilles`). `/account` (sign in / create, one page with two tabs, password confirmation and the server's rules), `/library` (« Ma médiathèque » : cloud and local files in two lists, each paged, with rename) and `/profile` (display name, avatar colour, password, account deletion, restyled with the redesign's tokens). They replace `/connexion`, `/inscription`, `/bibliotheque` and `/profil`. The header uses the redesign's account menu; the room's add panel keeps the « Mon compte » tab (it replaces « Ma bibliothèque »). Avatar colours map onto the six participant colours (`--avatar-1…6`). |
 | Library additions for that design | `GET /api/library?source=upload` (or `local`) (one list per section) and `PATCH /api/library/:id` (rename). Media added from a library are stored under the participant who adds them (`addedBy`), so they appear in « Files per participant ». The mock-up's per-device states (« access needed », « other device », « Find the file… ») are **not built**: they need `FileSystemFileHandle` storage, left for later. |
+| Tests in containers | **A separate, heavier suite runs in Docker** (December 2026): real MongoDB, the app built like production with local-disk storage (never B2 or Atlas), API tests (HTTP and WebSocket) and Playwright browser tests, with real media files of many formats made by FFmpeg in a container into `TestFiles` (next to the repo, or `TESTFILES_DIR`). One list, `docker/media/manifest.mjs`, says how each file is made and what the app must do with it. `node docker/run-tests.mjs`; the CI job `containers` runs it but does not gate deployment, and `pre-push` does not (too long). Reason: the existing suites use a mocked database and one tiny clip, so they could not catch format, codec, persistence or real-network problems. |
 
 **Still open (for later)**
 - Maximum room size. It drives the P2P topology: a full mesh (everyone connected to everyone) is fine
@@ -679,6 +680,35 @@ Choices made while implementing, to review:
   Still to build: per-device local-file states (remember a `FileSystemFileHandle` from
   `showOpenFilePicker` in IndexedDB, `queryPermission` / `requestPermission` from a click; elsewhere,
   "Find the file…" opens a file input and checks the stored name, size and duration).
+
+- **Container test suite (December 2026).** `docker/` (compose file, Dockerfiles for the app, the API
+  tests, the browser tests and the media generator, `run-tests.mjs`), `backend/test-containers/` (API:
+  formats byte for byte, rooms, WebSocket sync and chat, accounts and library, security, production
+  rate limits and quota on a second "strict" app, load, persistence across an app restart) and
+  `e2e/containers/` (formats through the UI, MKV/MOV/AVI conversion, local and P2P with several formats,
+  folders, chat images, user journeys, axe accessibility, responsive 320-2560 px, Firefox and WebKit smoke;
+  `playwright.containers.config.js` also runs all of `e2e/tests/` against this app). Bugs it found and
+  that are fixed: `crypto.randomUUID` missing on non-secure origins (blank room page over plain HTTP on a
+  LAN address, now `shared/ids/random-id.ts`), out-of-range `Range` giving 500 (now 416), malformed
+  percent-encoding in a URL giving 500 (now 400 « Adresse invalide »), JSON body over 1 MB giving 500
+  (now 413), and the `X-Powered-By: Express` header. Findings fixed afterwards: Theora `.ogv` has no picture in
+  Chromium (nor Chrome, Edge, Safari), so an OGV is now converted to MP4 in the browser like MKV/MOV/AVI
+  (`CONVERTIBLE_EXTENSIONS`; local files and P2P are not converted); P2P over plain HTTP now fails at once
+  with « le partage direct demande une connexion sécurisée (HTTPS ou localhost) » (`P2pError` code
+  `insecure`) instead of after 15 s with « réseau trop strict ? »; `bcryptjs` calculations are queued two
+  at a time (`MAX_CONCURRENT_HASHES` in `authService.js`), so 12 simultaneous logins no longer delay
+  `/api/health` by about 2 s; choosing a folder with nothing to upload in « Envoyer » now says so
+  (« Ce dossier ne contient aucun fichier audio ou vidéo » or the list of refused files) instead of
+  « 0 fichier(s) »; and, found by the new tests, pressing Play after a media had ended did nothing (the room
+  « played » past the end and the player stayed stopped): Play (button, Space, K) now seeks to 0 first when the
+  room is at the end (`requestPlay` in `sync-player.ts`); and, seen on the walkthrough screenshots, the player title read
+  « Lecture :titre » (Angular drops a whitespace-only text node between elements: now `&ngsp;`) and a player in
+  error kept the whole room waiting for it, up to 45 s, beside the error message (now `releaseRoom`: it
+  tells the room « buffer:end » and stops holding it). Also covered by `e2e/containers/features.spec.js` (room full at 10, chat input rules and
+  the 5-messages-per-5-seconds limit, J/L/M shortcuts and the seek bar, end of a media, library search
+  and paging) and `limits-ui.spec.js` (the 429 messages in the page, on the strict app). `walkthrough.spec.js` drives five
+  user journeys by hand and saves numbered screenshots per step (and every few seconds during playback and
+  conversions) in `e2e/test-results-containers/walkthrough/`, for reading the app's real state step by step.
 
 ## 12. Documentation to add as the project grows
 
