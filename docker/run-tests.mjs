@@ -76,11 +76,15 @@ const E2E_GROUPS = [
 ];
 
 let failed = false;
+const failedRuns = [];
 const run = (service, extra = [], extraEnv = []) => {
   const status = dc(['run', '--rm', '-T', ...extraEnv.flatMap((entry) => ['-e', entry]), service, ...extra], {
     allowFailure: true,
   });
-  if (status !== 0) failed = true;
+  if (status !== 0) {
+    failed = true;
+    failedRuns.push(`${service}${extraEnv.length ? ` (${extraEnv.join(', ')})` : ''}`);
+  }
   return status;
 };
 
@@ -126,5 +130,7 @@ try {
   }
 }
 
-console.log(failed ? '\n\x1b[31m✘ Des tests ont échoué.\x1b[0m' : '\n\x1b[32m✔ Tous les tests en conteneurs passent.\x1b[0m');
+// Sur GitHub Actions, « ::error:: » devient une annotation visible sans ouvrir le journal.
+if (failed && process.env.GITHUB_ACTIONS) console.log(`::error title=Tests en conteneurs::Suites en échec : ${failedRuns.join(' ; ')}`);
+console.log(failed ? '\n\x1b[31m✘ Des tests ont échoué.\x1b[0m' :'\n\x1b[32m✔ Tous les tests en conteneurs passent.\x1b[0m');
 process.exit(failed ? 1 : 0);

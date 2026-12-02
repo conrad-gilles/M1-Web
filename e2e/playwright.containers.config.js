@@ -23,7 +23,12 @@ export default defineConfig({
   // Une seule application et une seule base pour toute la suite.
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  reporter: [["list"], ["html", { outputFolder: `/results/report/${process.env.E2E_GROUP ?? "tout"}`, open: "never" }]],
+  // « github » (sur la CI) : les tests en échec deviennent des annotations lisibles sur la page de l'exécution.
+  reporter: [
+    ["list"],
+    ...(process.env.CI ? [["github"]] : []),
+    ["html", { outputFolder: `/results/report/${process.env.E2E_GROUP ?? "tout"}`, open: "never" }],
+  ],
   use: {
     ...devices["Desktop Chrome"],
     // Les tests lisent des médias : aucun son ne doit sortir.
